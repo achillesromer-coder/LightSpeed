@@ -71,7 +71,9 @@ jobs:
           printf 'Source SHA: %s\nVariant: debug; test only, not production\nPackage: au.com.cognigrex.cgxlink\n' "$GITHUB_SHA" > BUILD-INFO.txt
           ls -lh CGX-Link-Android-Test.apk
 
-      - name: Upload private test APK artifact
+      # This repository is public. An Actions artifact is NOT a private owner-source store.
+      # Upload only the synthetic/test debug APK and non-secret build metadata.
+      - name: Upload short-lived public-repository test APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: CGX-Link-Android-Test-APK
