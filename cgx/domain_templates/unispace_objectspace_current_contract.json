@@ -431,6 +431,33 @@
       "physicalQualification": false,
       "execution": false,
       "publicRelease": false
+    },
+    "printspaceGeometryConvergence": {
+      "status": "SELECTIVE_SOURCE_INTEGRATION_CANDIDATE",
+      "sourcePR": 236,
+      "sourceCommit": "fa2cac69b6ff0fbafee9c26fc08dd62fa07930a1",
+      "sourceBlobs": {
+        "cgx/manufacturing/composition.py": "6ba5328700d3ca76c433f578815ef24f09b6767a",
+        "cgx/manufacturing/exact_contact.py": "580093dabcefbe4ba3fa471c7cc65b00ed9386ea",
+        "cgx/manufacturing/solid_metrics.py": "8568281d5fd22d1b33e0e7b5d0f4ab4de5e98653",
+        "cgx/manufacturing/tolerance_clearance.py": "eaa9b62ccc1697eced5203654dfcc4cbda9baf61",
+        "cgx/manufacturing/printspace_composite_pilot_v0_1.json": "373b09756ebf8f57546c903eebdc947804b2452f",
+        "cgx/manufacturing/pc01_tolerance_static_screen_v0_1.json": "cfa0dbbaddb55b4cec22d93c2b2efcd524ab6898",
+        "tests/test_printspace_composition.py": "a75566732687884ffc150409542baecf1058ecd0",
+        "tests/test_printspace_exact_contact.py": "592b462d4ac44718c339695faac5834a894487c0",
+        "tests/test_printspace_solid_metrics.py": "58d1044f81c84beae9a07e29752ade8a53f4d3cd",
+        "tests/test_printspace_tolerance_clearance.py": "ea69fce5e68f88d7fc5bf0e004fc984e155dc2a6"
+      },
+      "existingMeshVerifierBlob": "59918f899e792fd516907fb93d1c46d2d82b3a3a",
+      "existingVolumetricKernelBlob": "c42dbebcda27dad7251844ad847487eeb91cfd6b",
+      "scope": "Exact convex contact, composition, nominal solid metrics and static tolerance screening on supplied geometry. Reuse canonical mesh and volumetric reviewers. Existing R0 fold unchanged.",
+      "classification": "SIMULATED_OR_INFERRED_NOMINAL_GEOMETRY_NOT_EMPIRICAL",
+      "physicalQualification": false,
+      "materialCouponQualified": false,
+      "machineAuthorised": false,
+      "nativeAdmission": false,
+      "execution": false,
+      "publicRelease": false
     }
   },
   "release": {

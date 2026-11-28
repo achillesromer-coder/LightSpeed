@@ -281,6 +281,10 @@ jobs:
             tests/test_cgx_quadrant_test_mint_activation_handoff.py \
             tests/test_printspace_virtual_factory.py \
             tests/test_printspace_host_preflight.py \
+            tests/test_printspace_composition.py \
+            tests/test_printspace_exact_contact.py \
+            tests/test_printspace_solid_metrics.py \
+            tests/test_printspace_tolerance_clearance.py \
             2>&1 | tee -a python-tests.log
           # Bounded CI-only fixture deployment; no wallet, live host, model or chain transaction.
           fixture_out="$RUNNER_TEMP/cgx-quadrant-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
