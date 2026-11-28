@@ -3,7 +3,10 @@ name: CGX Link Android test APK
 on:
   push:
     branches:
-      - build/cgx-android-test-apk-20261013
+      - feature/lsgo-mobile-link-20261013
+    paths:
+      - 'apps/cgx-android-link/**'
+      - '.github/workflows/cgx-android-test-apk.yml'
   workflow_dispatch:
   pull_request:
     branches:
