@@ -322,3 +322,36 @@ def test_socialspace_policy_age_geo_media_and_recommendation_invariants():
     assert safety['noAdultExplicitMaterialForMinors'] and safety['preciseLocationOffDefault']
     assert social['population']['acceptanceRequired'] and social['population']['resolveBeforeMint']
     assert social['population']['publicCrossContextId'] is False
+
+
+def test_universal_library_alignment_preserves_root_and_source_boundaries():
+    contract = json.loads((ROOT / 'cgx/domain_templates/unispace_objectspace_current_contract.json').read_text(encoding='utf-8'))
+    lib = contract['crossGrex']['universalLibraryAlignment']
+    assert lib['root'] == contract['parent'] == m.ROOT
+    assert lib['existingBindings']['socialGateIds'] == [r['id'] for r in fixture()['task_groups'] if r['space'] == 'SocialSpace']
+    for key in ('parentTopology', 'domains', 'toolkits'):
+        assert (ROOT / lib['existingBindings'][key]).is_file()
+    assert lib['existingBindings']['preserveHistoricalRegister'] is True
+    assert len(lib['sources']) == 24
+    assert len({s['id'] for s in lib['sources']}) == len(lib['sources'])
+    assert all(s['uri'].startswith('https://') and s['qualification'] == 'DISCOVERY_REFERENCE_ONLY' for s in lib['sources'])
+    assert len(set(lib['facets'])) == len(lib['facets'])
+    assert {'LOAD.Lite', 'LOAD/Alexandria', 'CCC', 'PinSpace', 'SocialSpace', 'DataSpace', 'FileSpace'} <= set(lib['facets'])
+    assert all(lib[key] is False for key in ('runtimeEnforcementVerified', 'sourceBodiesIngested', 'nativeAdmission'))
+    assert lib['mint']['productionMint'] is False and lib['mint']['publicLaunch'] is False
+
+
+def test_universal_library_alignment_privacy_claim_and_hydration_invariants():
+    lib = json.loads((ROOT / 'cgx/domain_templates/unispace_objectspace_current_contract.json').read_text(encoding='utf-8'))['crossGrex']['universalLibraryAlignment']
+    e, h, ip, r = (lib[k] for k in ('entityModel', 'hydration', 'ip', 'relationships'))
+    assert all(e[k] is True for k in ('existenceIndependentOfMembership', 'aggregateNotPersonInventory', 'noMassPersonPreMint', 'noShadowProfiles', 'noGlobalNonUserDirectory', 'nonUserReferencePurposeBound', 'noNonUserSocialAccount', 'noNonUserRecommendationTarget', 'noUnsolicitedOutreach', 'noMinorProfiling', 'noSensitiveInference', 'noBulkIdentityLinkage', 'claimRequiresVerifiedAssociation', 'claimDoesNotConferSourceOwnership', 'claimDoesNotExposeOtherUsersPrivateRecords', 'correctionAndSuppressionWithoutAccount'))
+    assert e['nonUserStatus'] == 'NO_VERIFIED_PARTICIPATION_IN_THIS_CONTEXT'
+    assert lib['population']['verifiedMembershipCountSeparate'] and lib['population']['nonUserCountNotInferredBySubtraction']
+    assert r['unilateralAssertionNotBilateral'] and r['noRelationshipInferenceFromCoOccurrence'] and r['noAutomaticPublicGraph']
+    assert set(h['proposedMeaning']) == {'H0', 'H1', 'H2', 'H3'}
+    assert all(h[k] is True for k in ('sourceOccurrenceAndRevisionBoundAcl', 'contentHashNotAuthority', 'partialHydrationDoesNotAuthorizeRemainder', 'recheckOnReadAndRedistribution', 'offlineRevocationExpiryFailClosed', 'unavailableBytesRemainFrontier', 'noTrainingByRetrieval'))
+    assert ip['mintNotLegalTitle'] and ip['noAutomaticAssignmentOrLicence'] and ip['patentPublicationNotFreedomToOperate']
+    assert ip['unknownRights'] == 'REFERENCE_OR_HOLD'
+    assert lib['ruleSeries']['publicDoesNotMeanOpenOrLawfulToAggregate']
+    assert lib['ruleSeries']['noProtectedRegistryIngest'] and lib['ruleSeries']['noAddressOrContactHarvest']
+    assert lib['nationalExpansion']['qualificationBeforeAnyBodyIngest'] and lib['nationalExpansion']['neverClaimUniversalCoverage']
