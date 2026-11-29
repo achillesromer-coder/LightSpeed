@@ -355,7 +355,7 @@
       "canonicalFacet": "social_space",
       "sourceGateRegister": {
         "path": "cgx/review/unispace_crossspace_gate_register_v0_1.json",
-        "blob": "ba58ef20210ac5338fda786f60592ccc7b9f7",
+        "blob": "ba58ef20210ac5338fda786f60592ccc7b22b9f7",
         "ids": [
           "SS-01",
           "SS-02",
