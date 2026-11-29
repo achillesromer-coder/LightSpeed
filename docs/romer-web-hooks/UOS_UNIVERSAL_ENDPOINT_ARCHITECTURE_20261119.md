@@ -162,3 +162,49 @@ specific targets have been independently tested at HTTP 200.
 4. Test mobile layout, sandbox/code-block script policy and existing LS GO.
 5. Independently authorise signed DataSpace peer identity, heartbeat,
    revocation, local runtime acceptance and publication/mint separately.
+
+## 30 November convergence: addressed presentation, not a new workbench
+
+MPL precedent: `achillesromer-coder/Romer-MPL` publishes the exact executable
+at `https://achillesromer-coder.github.io/Romer-MPL/`, embedded by the existing
+Römer `/mpl-engine` page. See its deployment receipt (2026-08-10).
+Retain that engine, its source and its independent model gates. Do not
+reproduce the calculator, simulator, or private workbook in this gateway.
+
+The existing gateway file now supports a site-author-configured HTTPS entry
+and an explicit or URL-derived facet. The hosted route dialect is
+`#view=<allowlisted-view>` (home uses the root). Independent hosts may
+supply their own app entry that implements this dialect. No endpoint is
+accepted from visitor query parameters, no credentials or query strings
+are forwarded. Römer's historical route inventory remains site-specific;
+unmapped functions do not silently resolve as implemented engines.
+Direct entry is the default. Inline/dialog mounting requires explicit
+site-author opt-in and user interaction; the direct link remains available.
+Same-origin framed mode is held. Existing native controls and legacy engine
+embeds are not removed. Companion instances can use distinct root IDs;
+one active gateway frame per document is coordinated by a DOM-only event.
+Separate iframe documents do not share this coordination.
+
+Configuration attributes on the existing gateway root:
+- data-cgx-endpoint: authored HTTPS app entry (no credentials/query/hash).
+- data-cgx-facet: auto or an allowlisted facet.
+- data-cgx-presentation: button, inline, or dialog.
+- data-cgx-frame: off (default) or manual, subject to host policy.
+
+Do not confuse this transport with the missing hosted compact renderer.
+The existing app must itself resolve canonical root, typed object identity,
+constituent path, representation, context and requested hydration, via
+existing LOAD/CCC/FileSpace and rights checks. No private identifiers in
+public page URLs, no parent-side DOM access, no cross-origin credentials,
+no second authority or store. The binary transport preserves exact bytes;
+T173 semantic role selection is a separately versioned lens, not a
+replacement for byte integrity, object identity, ACL or DBR.
+
+Future compact-mode acceptance must exercise the same existing renderer
+in full, embedded, widget and staggered secondary-window presentations.
+Preserve native page controls and existing engines, require verified
+framing policy, session and revocation behavior, and deny unauthorized
+origins and unqualified object hydration. No public release or native
+node admission follows from these source changes. Actual hosted router,
+compact renderer, independently configured node backend and Squarespace
+live framing remain unverified and are not represented as implemented.
