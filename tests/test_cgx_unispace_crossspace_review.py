@@ -355,3 +355,42 @@ def test_universal_library_alignment_privacy_claim_and_hydration_invariants():
     assert lib['ruleSeries']['publicDoesNotMeanOpenOrLawfulToAggregate']
     assert lib['ruleSeries']['noProtectedRegistryIngest'] and lib['ruleSeries']['noAddressOrContactHarvest']
     assert lib['nationalExpansion']['qualificationBeforeAnyBodyIngest'] and lib['nationalExpansion']['neverClaimUniversalCoverage']
+
+
+def test_global_library_baseline_regional_and_snapshot_boundaries():
+    contract = json.loads((ROOT / 'cgx/domain_templates/unispace_objectspace_current_contract.json').read_text(encoding='utf-8'))
+    lib = contract['crossGrex']['universalLibraryAlignment']
+    baseline = lib['globalBaseline']
+    assert baseline['baselinePolicy'] == 'GLOBAL_DISCOVERY_AU_FIRST_AUTHORISED_HYDRATION'
+    owner = baseline['ownerActivation']
+    assert owner['authenticatedProfileRequired'] and owner['noImpersonation']
+    assert owner['initialOperationalRegion'] == 'AU' and owner['regionPreferenceNotResidenceEvidence']
+    assert owner['privateProfileAndCorporateSourcesScopedSeparately']
+    assert owner['unresolvedNamedFacet']['literal'] == 'Psy'
+    assert owner['unresolvedNamedFacet']['noActivationUntilResolved']
+    geography = baseline['geographicResolution']
+    assert set(geography['auRegions']) == {'NSW','VIC','QLD','WA','SA','TAS','NT','ACT','OTHER_TERRITORIES'}
+    assert geography['territoryLegalScopeResolvedSeparately']
+    assert geography['statisticalClassificationNotLegalSovereignty']
+    assert geography['regionalDependenciesNotGeographicallyExcluded']
+    coverage = baseline['coverage']
+    assert coverage['missingNotZero'] and coverage['noUserNotNoExistence']
+    assert coverage['regionEnrichmentDoesNotRequireLocalUser']
+    assert coverage['regionalParticipantEnrichmentConsentRequired']
+    assert 'UNRESOLVED' in coverage['states'] and 'RESTRICTED' in coverage['states']
+    assert len(baseline['sources']) == 18
+    ids = [s['id'] for s in lib['sources']] + [s['id'] for s in baseline['sources']]
+    assert len(ids) == len(set(ids)) == 42
+    assert all(s['uri'].startswith('https://') and s['state'] == 'DISCOVERY_REFERENCE_ONLY' for s in baseline['sources'])
+    snap = baseline['snapshot']
+    assert snap['baselineReference'] == 'CC-MAIN-2026-47'
+    assert snap['noWholeWebDownload'] and snap['noUniversalCopyrightLicense']
+    assert snap['untrustedWebContentInert'] and snap['noPersonHarvest']
+    assert snap['privateSnapshotsNotPublicSources'] and snap['noTrainingBySnapshot']
+    corp = baseline['corporateCorrelation']
+    assert corp['nameMatchNotEquivalence'] and corp['LEINotUniversalRegistry']
+    assert corp['reportedParentNotUltimateBeneficialOwner'] and corp['unknownOwnershipNotInferred']
+    assert baseline['growth']['sharedPromotionRequiresIndependentSourceRightsPrivacyReview']
+    assert baseline['growth']['existingFiveCoordinatorsOnly']
+    assert baseline['growth']['resourceBudgetsAndNativeGatesUnchanged']
+    assert all(baseline[k] is False for k in ('sourceBodiesIngested','ownerSessionActivated','nativeAdmission','productionMint','publicRelease'))
