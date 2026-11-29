@@ -29,7 +29,9 @@ from tools.cgx_unispace_hybrid_source_review import compose
 SCHEMA = "CGX-UNISPACE-SINGLE-ROOT-REVIEW-CONVERGENCE/0.1"
 ROOT = "cgx:root:cognigrex"
 PUBLIC_GATEWAY = "docs/romer-web-hooks/uos_universal_gateway_embed.html"
-GATEWAY_BLOB = "06156cfd290a7af3a2b767e3ddcfca16ef93a234"
+GATEWAY_ORIGINAL_BLOB = "06156cfd290a7af3a2b767e3ddcfca16ef93a234"
+# Exact reviewed addressed gateway; retain original PR233 provenance separately.
+GATEWAY_BLOB = "1f8e56f9cc176b1a3c6a4ebe3f0d771c7dc357ed"
 ROUTES = re.compile(
     r'^\s*\["(/[^"]*)", "([^"]+)", "([^"]+)", "([^"]+)", '
     r'"(observed|historical|candidate|missing-404)"\],?\s*$',
@@ -74,6 +76,8 @@ def inspect_gateway(text: str) -> dict:
             for s in ("observed","historical","candidate","missing-404")},
         "route_discovery_only":True,"published_pages_created":False,
         "peer_authenticated":False,"network_fetch_performed":False,
+        "user_initiated_https_navigation_supported":True,
+        "live_frame_or_session_verified":False,
         "execution_authorised":False,
         "source_route_facet_count":len(set(x["facet"] for x in items)),
     }
@@ -154,7 +158,8 @@ def build(repo: Path) -> dict:
             "original_gate_sha256":gate_sha,
             "capability_review_sha256":capabilities["review_sha256"],
             "hybrid_review_sha256":hybrid["review_sha256"],
-            "gateway_original_git_blob":GATEWAY_BLOB,
+            "gateway_original_git_blob":GATEWAY_ORIGINAL_BLOB,
+            "gateway_current_git_blob":GATEWAY_BLOB,
             "gateway_sha256":hashlib.sha256(gateway_raw).hexdigest(),
             "gateway_source_pr":233,
         },
