@@ -394,3 +394,29 @@ def test_global_library_baseline_regional_and_snapshot_boundaries():
     assert baseline['growth']['existingFiveCoordinatorsOnly']
     assert baseline['growth']['resourceBudgetsAndNativeGatesUnchanged']
     assert all(baseline[k] is False for k in ('sourceBodiesIngested','ownerSessionActivated','nativeAdmission','productionMint','publicRelease'))
+
+def test_romer_walkthrough_reuses_canonical_selector_and_preserves_all_programme_boundaries():
+    lib = json.loads((ROOT / 'cgx/domain_templates/romer_semantic_library.json').read_text(encoding='utf-8'))
+    p = lib['programme_walkthrough_contract']
+    assert p['parent'] == 'cgx:root:cognigrex'
+    assert p['domain'] == 'cgx:domain:romer'
+    assert p['grex'] == 'grex:romer-emassc'
+    assert p['state'] == 'review-projection'
+    assert all(v is False for v in p['authority'].values())
+    assert set(p['facets']) == {'file_space','data_space','intelligence_space','print_space','social_space'}
+    rows = p['programmes']
+    keys = {r['key'] for r in rows}
+    assert len(rows) == len(keys) == 31
+    assert sum(r['portfolio_member'] for r in rows) == 21
+    assert {'matthew','john','apostle','mark-i','mark-ii','mark-iv','watchtower','flexishield','pc01','embedded'} <= keys
+    caps = json.loads((ROOT / 'plugins/packages/romer-grex/references/capabilities.json').read_text(encoding='utf-8'))
+    calls = {**caps['global_shortcalls'], **caps['profile']['shortcalls']}
+    for r in rows:
+        assert r['gate'] == 'unverified-review-required'
+        assert set(r['related']) <= keys
+        assert r['sources'] and set(r['sources']) <= set(p['sources'])
+        assert r['route'] == calls[r['shortcall']]
+        assert r['next']
+    assert {r['key'] for r in p['conflicts']} == {'mark-role','ip-custody','physical-proof','commercial-bridge'}
+    assert all(r['state'] == 'open' for r in p['conflicts'])
+    assert lib['m1_bridge_commercial_contract']['status'] == 'temporary-active'
