@@ -76,3 +76,19 @@ export function grexDraftStatus(original: string): string {
   if (!explicit) return "No explicit Grex context; existing floor suggestion applies.";
   return "Requested context: @" + explicit + ". Review this selector and the independent Desktop floor before sending.";
 }
+
+/** Explicit conversational mentions are draft context, never execution grants. */
+export function conversationalGrexContext(draft: string): {selector: string | null; ambiguous: boolean} {
+  const matches = Array.from(draft.matchAll(/(?:^|\s)@([a-z][a-z0-9-]*)(?=\s|\/|[.,!?;:]|$)/gi), m => m[1].toLowerCase());
+  const distinct = [...new Set(matches)];
+  if (distinct.length !== 1 || !VOICE_GREX_SELECTORS.includes(distinct[0])) {
+    return {selector:null, ambiguous:distinct.length>0};
+  }
+  return {selector:distinct[0], ambiguous:false};
+}
+export function applyConversationalContext(draft: string, selector: string): string {
+  if (!VOICE_GREX_SELECTORS.includes(selector)) throw new TypeError("Unknown CGX selector");
+  const context = conversationalGrexContext(draft);
+  if (context.selector || context.ambiguous || draft.trimStart().startsWith("@")) return draft;
+  return applyGrexDraft(draft, selector);
+}

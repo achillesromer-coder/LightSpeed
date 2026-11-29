@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { appendVoiceDraft, bindVoiceDraft, applyGrexDraft, grexDraftStatus, VOICE_GREX_SELECTORS, type DraftSpeech } from "./voiceDraft";
+import { appendVoiceDraft, bindVoiceDraft, applyGrexDraft, grexDraftStatus, VOICE_GREX_SELECTORS, conversationalGrexContext, applyConversationalContext, type DraftSpeech } from "./voiceDraft";
 class FakeSpeech implements DraftSpeech {
   static last: FakeSpeech;
   lang=""; continuous=false; interimResults=false;
@@ -45,5 +45,19 @@ describe("voice Grex context",()=>{
     expect(r.aborted).toBe(true);
     r.onresult?.({results:[{isFinal:true,0:{transcript:"late"}}]});
     expect(f.input.value).toBe("Existing test");expect(f.events()).toBe(1);
+  });
+});
+
+describe("conversation-local context", () => {
+  it("recognises a single explicit mention in natural prose without interpreting email addresses", () => {
+    expect(conversationalGrexContext("Ask @raphael to compare the model.")).toEqual({selector:"raphael",ambiguous:false});
+    expect(conversationalGrexContext("Contact test@example.com")).toEqual({selector:null,ambiguous:false});
+    expect(conversationalGrexContext("Ask @raphael and @athene")).toEqual({selector:null,ambiguous:true});
+    expect(conversationalGrexContext("Ask @unknown for proof")).toEqual({selector:null,ambiguous:true});
+  });
+  it("does not overwrite explicit prose or silently add a second context", () => {
+    expect(applyConversationalContext("Ask @raphael to compare", "neo")).toBe("Ask @raphael to compare");
+    expect(applyConversationalContext("Ask @raphael and @athene", "neo")).toBe("Ask @raphael and @athene");
+    expect(applyConversationalContext("Review the sources", "romer-grex")).toBe("@romer-grex Review the sources");
   });
 });

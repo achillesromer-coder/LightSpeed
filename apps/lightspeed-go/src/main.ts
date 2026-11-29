@@ -3,7 +3,7 @@ import "./mobile.css";
 import "./projectFiles.css";
 import "./resultReceipts.css";
 import "./ownerAuth.css";
-import { bindVoiceDraft, applyGrexDraft, grexDraftStatus, VOICE_GREX_SELECTORS, type DraftSpeechConstructor } from "./voiceDraft";
+import { bindVoiceDraft, applyConversationalContext, conversationalGrexContext, grexDraftStatus, VOICE_GREX_SELECTORS, type DraftSpeechConstructor } from "./voiceDraft";
 import {
   createCommandEnvelope,
   createDesktopPresenceProbe,
@@ -120,19 +120,25 @@ app.innerHTML = `
             <span class="badge">review-gated</span>
           </div>
           <form id="command-form">
-            <label class="field field-wide"><span>Command</span><textarea id="instruction" rows="7" placeholder="Example: Reconcile a project, run bounded checks, write its receipt to Drive and return it here for approval." required></textarea></label>
+            <div class="cgx-conversation-line">
+              <label for="voice-grex">Ask</label>
+              <select id="voice-grex" aria-label="Conversational Grex context">${VOICE_GREX_SELECTORS.map(s => `<option value="${s}">${s}</option>`).join("")}</select>
+              <span>about…</span>
+              <button id="voice-grex-apply" type="button">Use context</button>
+            </div>
+            <label class="field field-wide"><span>Conversation draft</span><textarea id="instruction" rows="5" placeholder="Ask a question, describe an outcome, or mention @raphael or another Grex in your sentence." required></textarea></label>
             <div class="actions">
-              <label class="field"><span>Achilles conversation context</span><select id="voice-grex">${VOICE_GREX_SELECTORS.map(s => `<option value="${s}">${s}</option>`).join("")}</select></label>
-              <button id="voice-grex-apply" type="button">Apply context to draft</button>
               <button id="voice-draft" type="button">Dictate draft</button>
               <small id="voice-draft-status" role="status" aria-live="polite">Optional browser speech recognition may use your browser provider's speech service. It only edits the command draft; nothing is submitted automatically.</small>
               <small id="voice-grex-status" role="status" aria-live="polite">No explicit Grex context.</small>
             </div>
+            <details class="cgx-conversation-options"><summary>Execution options · review before sending</summary>
             <div class="form-grid">
               <label class="field"><span>Route</span><select id="target-floor">${FLOORS.map((floor) => `<option value="${floor}">${floor}</option>`).join("")}</select></label>
               <label class="field"><span>Priority</span><select id="priority"><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option><option value="low">Low</option></select></label>
               <label class="field"><span>Mode</span><select id="execution-mode"><option value="review">Prepare for review</option><option value="queue">Queue on Desktop</option></select></label>
             </div>
+            </details>
             <div class="route-preview" id="route-preview"></div>
             <div class="actions">
               <button class="primary" type="submit">Send to Desktop</button>
@@ -511,13 +517,19 @@ const renderRoute = (): void => {
   routePreview.innerHTML = `<strong>Achilles route:</strong> ${routed} is primary. Neo coordinates and proof returns to this gate.${gate ? ` <small>Authority: ${escapeHtml(gate)}</small>` : " <small>Waiting for the Desktop authority contract.</small>"}`;
 };
 const renderVoiceGrex = (): void => {
-  byId("voice-grex-status").textContent = grexDraftStatus(instruction.value);
+  const context = conversationalGrexContext(instruction.value);
+  if (context.selector) {
+    byId<HTMLSelectElement>("voice-grex").value = context.selector;
+    byId("voice-grex-status").textContent = "Requested context: @" + context.selector + ". Desktop execution routing remains separately governed.";
+  } else {
+    byId("voice-grex-status").textContent = context.ambiguous ? "Multiple or unknown contexts: clarify before dispatch. No automatic routing." : grexDraftStatus(instruction.value);
+  }
 };
 instruction.addEventListener("input", renderRoute);
 instruction.addEventListener("input", renderVoiceGrex);
 byId("voice-grex-apply").addEventListener("click", () => {
   try {
-    instruction.value = applyGrexDraft(instruction.value, byId<HTMLSelectElement>("voice-grex").value);
+    instruction.value = applyConversationalContext(instruction.value, byId<HTMLSelectElement>("voice-grex").value);
     executionMode.value = "review";
     instruction.dispatchEvent(new Event("input", {bubbles:true}));
   } catch (error) {
