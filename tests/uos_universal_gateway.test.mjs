@@ -9,8 +9,8 @@ const list = script?.match(/var routes = \[([\s\S]*?)\n  \];/)?.[1];
 const rows = [...(list || "").matchAll(/^\s*\["(\/[^"]*)", "([^"]+)", "([^"]+)", "([^"]+)", "(observed|historical|candidate|missing-404)"\],?$/gm)];
 const paths = rows.map((row) => row[1]);
 
-function boot(href) {
-  const attributes = new Map();
+function boot(href, configuration = {}) {
+  const attributes = new Map(Object.entries(configuration));
   const events = [];
   const element = (tag) => ({
     tagName: tag,
@@ -19,7 +19,9 @@ function boot(href) {
     appendChild(child) { this.children.push(child); return child; },
     getAttribute(key) { return attributes.get(key) ?? null; },
     setAttribute(key, value) { attributes.set(key, value); },
-    addEventListener() {},
+    listeners: {},
+    addEventListener(type, handler) { this.listeners[type] = handler; },
+    remove() { this.removed = true; },
   });
   const root = element("div");
   const url = new URL(href);
@@ -111,5 +113,65 @@ test("embed is one self-contained, namespaced visual surface", () => {
   assert.match(html, /data-mounted/);
   assert.match(html, /@media\(max-width:650px\)/);
   assert.match(html, /<style>/);
-  assert.doesNotMatch(html, /<iframe|<script\s+src=/);
+  assert.doesNotMatch(html, /<iframe|<script\s+src=/); // no eager frame or remote script at boot
+});
+
+function descendants(root) {
+  return [root, ...root.children.flatMap(descendants)].filter(node => !node.removed);
+}
+const endpoint = "https://example.com/cgx/";
+const config = {
+  "data-cgx-endpoint": endpoint,
+  "data-cgx-facet": "auto"
+};
+test("generic site address resolves four spaces without copying any application", () => {
+  for (const [path, facet, view] of [
+    ["/", "unispace", "home"],
+    ["/filespace", "filespace", "files"],
+    ["/dataspace", "dataspace", "records"],
+    ["/printspace", "printspace", "print"],
+  ]) {
+    const {descriptor, root} = boot("https://website.example" + path, config);
+    assert.equal(descriptor.addressed_facet, facet);
+    assert.equal(descriptor.addressed_view, view);
+    assert.equal(descriptor.authority, "none");
+    assert.equal(descriptor.presentation_transport, "configured_https_entry");
+    const nodes = descendants(root);
+    const link = nodes.find(node => node.className === "cgx-uos-open");
+    assert.equal(link.href, endpoint + (view === "home" ? "" : "#view=" + view));
+    assert.equal(link.rel, "noopener noreferrer");
+    assert.ok(!nodes.some(node => node.tagName === "iframe"));
+  }
+});
+test("explicit site-author facet and endpoint win; query strings cannot override them", () => {
+  const result = boot("https://website.example/custom?endpoint=https://evil.example&facet=agent", {...config,"data-cgx-facet":"filespace"});
+  assert.equal(result.descriptor.addressed_view,"files");
+  assert.equal(descendants(result.root).find(node=>node.className==="cgx-uos-open").href,endpoint+"#view=files");
+});
+test("unsafe or unresolved addresses fail closed", () => {
+  for (const unsafe of ["http://example.com/","javascript:alert(1)","https://name:password@example.com/","https://example.com/?token=foo","https://example.com/#view=files"]) {
+    const result=boot("https://website.example/filespace", {...config,"data-cgx-endpoint":unsafe});
+    assert.equal(result.descriptor.presentation_transport,"held");
+    assert.ok(!descendants(result.root).some(node=>node.className==="cgx-uos-open"));
+  }
+  for (const facet of ["__proto__","constructor","unknown"]) {
+    const result=boot("https://website.example/filespace", {...config,"data-cgx-facet":facet});
+    assert.equal(result.descriptor.presentation_transport,"held");
+  }
+});
+test("frame is opt-in and user initiated, and preserves direct entry", () => {
+  const {root}=boot("https://website.example/filespace",{...config,"data-cgx-frame":"manual","data-cgx-presentation":"inline"});
+  let nodes=descendants(root);
+  assert.ok(!nodes.some(node=>node.tagName==="iframe"));
+  const button=nodes.find(node=>node.textContent==="Open here");
+  assert.ok(button);
+  button.listeners.click();
+  nodes=descendants(root);
+  const frame=nodes.find(node=>node.tagName==="iframe");
+  assert.equal(frame.src,endpoint+"#view=files");
+  assert.ok(nodes.some(node=>node.className==="cgx-uos-open"));
+});
+test("same-origin endpoint is direct navigation only", () => {
+  const {root}=boot("https://example.com/filespace",{...config,"data-cgx-frame":"manual","data-cgx-presentation":"inline"});
+  assert.ok(!descendants(root).some(node=>node.textContent==="Open here"));
 });
