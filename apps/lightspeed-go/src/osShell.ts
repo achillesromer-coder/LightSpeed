@@ -10,6 +10,9 @@ import { DEFAULT_DESKTOP_ORIGIN, readDesktopStatus, type Floor } from "./desktop
 import {
   AGENT_ROLES,
   inferWorkflowStage,
+  initialShellPanels,
+  toggleShellPanel,
+  type ShellPanelState,
   normalizeShellView,
   routeOperationalFloor,
   SHELL_SCHEMA,
@@ -374,6 +377,88 @@ const refreshRuntimeStatus = async (): Promise<void> => {
   }
 };
 
+
+/** Fold existing DOM surfaces, retaining their handlers, source bindings and IDs. */
+const installConvergenceChrome = (shell: HTMLElement): void => {
+  const rail = document.querySelector<HTMLElement>(".ls-os-rail");
+  const workflow = shell.querySelector<HTMLElement>(".ls-os-workflow");
+  const tabs = shell.querySelector<HTMLElement>(".tabs");
+  if (!rail || !workflow || !tabs || document.getElementById("ls-os-commandbar")) return;
+  rail.id = "ls-os-navigation";
+  let panels = initialShellPanels(window.matchMedia("(min-width: 1180px)").matches);
+  const bar = document.createElement("div");
+  bar.id = "ls-os-commandbar";
+  bar.className = "ls-os-commandbar";
+  bar.setAttribute("aria-label", "UniSpace global controls");
+  bar.innerHTML = `
+    <button type="button" data-shell-panel="navigation" aria-controls="ls-os-navigation">Navigation</button>
+    <strong>UniSpace</strong>
+    <button type="button" data-shell-action="search">Search</button>
+    <button type="button" data-shell-action="voice">Achilles / voice</button>
+    <button type="button" data-shell-action="profile">Profile</button>
+    <button type="button" data-shell-panel="inspector" aria-controls="ls-os-inspector">Inspector</button>
+  `;
+  shell.prepend(bar);
+  const inspector = document.createElement("aside");
+  inspector.id = "ls-os-inspector";
+  inspector.className = "ls-os-inspector";
+  inspector.setAttribute("aria-label", "UniSpace workflow and evidence inspector");
+  const title = document.createElement("h2");
+  title.textContent = "Operations inspector";
+  inspector.append(title, workflow);
+  const links = document.createElement("div");
+  links.className = "ls-os-inspector-links";
+  for (const [label, view] of [["Review queue", "activity"], ["Evidence and sources", "sources"], ["Objects / PrintSpace", "objects"], ["Connections", "system"]] as const) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.addEventListener("click", () => setActiveView(view));
+    links.append(b);
+  }
+  inspector.append(links);
+  tabs.before(inspector);
+  // The two pre-existing source-qualified projections remain intact and can
+  // be expanded in the central canvas. They are not duplicated or re-mounted.
+  for (const [id, label] of [["ls-cgx-immersive-homebase", "Spatial workspace"], ["ls-cgx-generated-gui", "Interface Studio and facet tools"]] as const) {
+    const existing = document.getElementById(id);
+    if (!existing) continue;
+    const disclosure = document.createElement("details");
+    disclosure.className = "ls-os-projection-disclosure";
+    const summary = document.createElement("summary");
+    summary.textContent = label;
+    existing.before(disclosure);
+    disclosure.append(summary, existing);
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = label;
+    button.addEventListener("click", () => { disclosure.open = true; summary.scrollIntoView({block:"nearest"}); summary.focus(); });
+    links.append(button);
+  }
+  const render = (): void => {
+    rail.hidden = !panels.navigation;
+    inspector.hidden = !panels.inspector;
+    document.body.dataset.lsNavigation = String(panels.navigation);
+    document.body.dataset.lsInspector = String(panels.inspector);
+    bar.querySelectorAll<HTMLButtonElement>("[data-shell-panel]").forEach(b => {
+      const key = b.dataset.shellPanel as keyof ShellPanelState;
+      b.setAttribute("aria-expanded", String(panels[key]));
+    });
+  };
+  bar.querySelectorAll<HTMLButtonElement>("[data-shell-panel]").forEach(b => b.addEventListener("click", () => {
+    panels = toggleShellPanel(panels, b.dataset.shellPanel as keyof ShellPanelState);
+    // The top bar always remains available, even when the old focus rail is hidden.
+    if (state.focusMode && panels.navigation) {
+      writeState({focusMode:false}); document.body.dataset.lsFocus = "false";
+    }
+    render();
+  }));
+  bar.querySelector("[data-shell-action=search]")?.addEventListener("click", openPalette);
+  bar.querySelector("[data-shell-action=profile]")?.addEventListener("click", () => setActiveView("activity"));
+  bar.querySelector("[data-shell-action=voice]")?.addEventListener("click", () => {
+    setActiveView("command");
+    document.getElementById("voice-grex")?.focus();
+  });
+  render();
+};
+
 const installShell = (): void => {
   if (document.documentElement.dataset.lsOsShell === SHELL_SCHEMA) return;
   const shell = document.querySelector<HTMLElement>(".shell");
@@ -451,6 +536,7 @@ const installShell = (): void => {
   }
 
   alignLegacySurfaceCopy(shell);
+  installConvergenceChrome(shell);
   bindExistingSurface();
   setActiveView(state.activeView);
   setActiveAgent(state.activeAgent);

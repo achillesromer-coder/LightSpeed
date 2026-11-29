@@ -8,6 +8,8 @@ import {
   WORKFLOW_STAGES,
   UNISPACE_FACETS,
   resolveUniSpaceFacet,
+  initialShellPanels,
+  toggleShellPanel,
 } from "./osShellModel";
 
 describe("Cognigrex OS shell model", () => {
@@ -71,5 +73,21 @@ describe("Cognigrex OS shell model", () => {
     }
     expect(resolveUniSpaceFacet("mintspace")).toBeUndefined();
     expect(resolveUniSpaceFacet(null)).toBeUndefined();
+  });
+});
+
+describe("converged shell presentation", () => {
+  it("keeps navigation and inspector independently retractable", () => {
+    const start = initialShellPanels(true);
+    const left = toggleShellPanel(start, "navigation");
+    expect(left).toEqual({navigation:false, inspector:true});
+    expect(toggleShellPanel(left, "inspector")).toEqual({navigation:false, inspector:false});
+    expect(start).toEqual({navigation:true, inspector:true});
+    expect(toggleShellPanel(left, "navigation")).toEqual(start);
+  });
+  it("starts compact on narrow screens without changing the six existing views", () => {
+    expect(initialShellPanels(false)).toEqual({navigation:false, inspector:false});
+    expect(normalizeShellView("filespace")).toBe("filespace");
+    expect(normalizeShellView("activity")).toBe("activity");
   });
 });

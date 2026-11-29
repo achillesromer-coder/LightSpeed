@@ -211,3 +211,11 @@ export const routeOperationalFloor = (instruction: string): Floor => {
 
 export const workflowStage = (id: WorkflowStageId): WorkflowStage =>
   WORKFLOW_STAGES.find((stage) => stage.id === id) ?? WORKFLOW_STAGES[0];
+
+/** Presentation state only: no source, authority or command mutations. */
+export type ShellPanelState = { navigation: boolean; inspector: boolean };
+export const initialShellPanels = (wide: boolean): ShellPanelState => ({
+  navigation: wide, inspector: wide,
+});
+export const toggleShellPanel = (state: ShellPanelState, panel: keyof ShellPanelState): ShellPanelState =>
+  ({ ...state, [panel]: !state[panel] });
