@@ -739,14 +739,19 @@ const renderReviews = (reviews: ReviewRecord[]): void => {
     const state = review.state || "pending_review";
     const pending = state === "pending_review";
     const actions = pending ? `<div class="task-actions"><button data-review="${escapeHtml(review.review_id)}" data-decision="approve">Approve</button><button data-review="${escapeHtml(review.review_id)}" data-decision="hold">Hold</button><button data-review="${escapeHtml(review.review_id)}" data-decision="reject">Reject</button></div>` : "";
-    return `<article class="task-card"><div><strong>${escapeHtml(review.title || "Project receipt")}</strong><span>${escapeHtml(state)} · ${escapeHtml(review.event_type || "receipt")}</span><small>${escapeHtml(review.summary || review.review_id)}</small></div>${actions}</article>`;
+    return `<article class="task-card" ${pending ? 'data-swipe-review tabindex="0" aria-label="Review receipt. Swipe right to choose approve, left to choose reject; confirm the decision in the next step."' : ""}><div><strong>${escapeHtml(review.title || "Project receipt")}</strong><span>${escapeHtml(state)} · ${escapeHtml(review.event_type || "receipt")}</span><small>${escapeHtml(review.summary || review.review_id)}</small>${pending ? '<small>Swipe right: approve · left: reject with reason. Keyboard: → / ←.</small>' : ""}</div>${actions}</article>`;
   }).join("");
   mount.querySelectorAll<HTMLButtonElement>("[data-review]").forEach((button) => button.addEventListener("click", async () => {
     const reviewId = button.dataset.review || "";
     const decision = button.dataset.decision as ReviewDecision;
     const review = currentReviews.find((item) => item.review_id === reviewId);
     if (!review || !reviewId) return;
-    const note = window.prompt(`${decision.toUpperCase()}: ${review.title || reviewId}\nOptional decision note:`, "") ?? "";
+    const note = window.prompt(`${decision.toUpperCase()}: ${review.title || reviewId}\n${decision === "reject" ? "Reason required:" : "Optional decision note:"}`, "");
+    if (note === null) return;
+    if (decision === "reject" && !note.trim()) {
+      setResult("bad", "Rejection held: add a reason before deciding this receipt.");
+      return;
+    }
     const ownerSession = requireOwnerSession();
     if (!ownerSession) {
       setResult("bad", "Review decision held: sign in through the NCNB owner gate first.");
@@ -760,6 +765,34 @@ const renderReviews = (reviews: ReviewRecord[]): void => {
       setResult("bad", error instanceof Error ? error.message : "Review decision failed.");
     }
   }));
+  mount.querySelectorAll<HTMLElement>("[data-swipe-review]").forEach((card) => {
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+    const choose = (decision: "approve" | "reject") => {
+      card.querySelector<HTMLButtonElement>(`button[data-decision="${decision}"]`)?.click();
+    };
+    card.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" || (event.target as HTMLElement).closest("button, a, input, textarea")) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      tracking = true;
+    });
+    card.addEventListener("pointerup", (event) => {
+      if (!tracking) return;
+      tracking = false;
+      const dx = event.clientX - startX;
+      if (Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(event.clientY - startY) * 1.5) {
+        choose(dx > 0 ? "approve" : "reject");
+      }
+    });
+    card.addEventListener("pointercancel", () => { tracking = false; });
+    card.addEventListener("keydown", (event) => {
+      if (event.target !== card || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+      event.preventDefault();
+      choose(event.key === "ArrowRight" ? "approve" : "reject");
+    });
+  });
 };
 
 const renderCanonicalGraphs = (graphs: RepresentationGraph[]): void => {

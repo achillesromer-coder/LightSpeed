@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4TEM3v4wWOxjRmA3KUfhx77XuZdXJ1CMmWKZujE0qVc='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KBrD8BkeZlfH15WD4S1wQXXxfZ72FxG6SH1Szn3cDdA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>UniSpace · Offline CGX GUI</title>
 <style>
 :root{color-scheme:dark;--surface:#172321;--line:#354944;--ink:#f4f7f6;--muted:#b0c1bd;--accent:#b9f3dc}
@@ -19,6 +19,7 @@ button,input,textarea{font:inherit;color:inherit;max-width:100%}button,input,tex
 pre{max-height:34vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}textarea,input[type=search],input[type=file]{width:100%;min-width:0}label{font-weight:600}a{color:var(--accent)}nav,.actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.75rem}
 .children,.file-cards{display:grid;gap:.65rem}.children.grid,.file-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}.file-cards{list-style:none;padding:0}.file-cards li{border:1px solid var(--line);border-radius:.45rem;padding:.65rem}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid var(--line);padding:.45rem}
 .metric strong{font-size:2rem;color:var(--accent)}#filter{margin:.3rem 0 1rem}#status{margin:.3rem 0 1rem;min-height:1.5rem}
+#file-drop-zone{border:1px dashed var(--line);border-radius:.6rem;padding:.8rem}#file-drop-zone[data-drag-over=true]{border-color:var(--accent);background:#1d3730}#file-drop-zone small{line-height:1.4}
 @media(max-width:48rem){main{grid-template-columns:1fr}}@media print{aside,header a,#status,#filter,label[for=filter],nav{display:none}main{display:block}}
 </style>
 </head>
@@ -37,11 +38,11 @@ pre{max-height:34vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}te
 <button id="export" type="button">Download .cgx layout</button>
 <button id="dossier" type="button">Export workspace dossier</button>
 </section>
-<section>
+<section id="file-drop-zone" aria-label="Local file drop zone">
 <label for="files">Add local files to the workspace</label>
 <input id="files" type="file" multiple>
 <button id="clear" type="button">Clear selection</button>
-<small>The file widget uses names, sizes and dates from the files you select.</small>
+<small>Drop files here or choose them on mobile. This offline view indexes names, sizes and dates locally; canonical intake still requires the governed source path.</small>
 </section>
 <section>
 <label for="document">Read a text document</label>
@@ -1025,15 +1026,13 @@ pre{max-height:34vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}te
 			if (sequence === importSequence) status.textContent = error.message;
 		}
 	});
-	byId("files").addEventListener("change", (event) => {
-		const input = event.currentTarget;
-		if (input.files.length > 500) {
+	function indexLocalFiles(selected) {
+		if (selected.length > 500) {
 			status.textContent = "Select up to 500 files.";
-			input.value = "";
 			return;
 		}
 		files.clear();
-		for (const file of input.files) {
+		for (const file of selected) {
 			const id = "local:" + files.size;
 			files.set(id, {
 				id,
@@ -1047,6 +1046,23 @@ pre{max-height:34vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}te
 		}
 		status.textContent = files.size + " local FileSpace entries.";
 		render();
+	}
+	byId("files").addEventListener("change", (event) => {
+		indexLocalFiles(event.currentTarget.files);
+		event.currentTarget.value = "";
+	});
+	const dropZone = byId("file-drop-zone");
+	dropZone.addEventListener("dragover", (event) => {
+		if (!event.dataTransfer?.types.includes("Files")) return;
+		event.preventDefault();
+		dropZone.dataset.dragOver = "true";
+	});
+	dropZone.addEventListener("dragleave", () => { delete dropZone.dataset.dragOver; });
+	dropZone.addEventListener("drop", (event) => {
+		delete dropZone.dataset.dragOver;
+		if (!event.dataTransfer?.files.length) return;
+		event.preventDefault();
+		indexLocalFiles(event.dataTransfer.files);
 	});
 	byId("clear").addEventListener("click", () => {
 		files.clear();
