@@ -78,7 +78,8 @@
     return p.replace(/\/+$/, "").toLowerCase() || "/";
   }
   var path = safePath(window.location.href);
-  var route = path && routeByPath[path];
+  var romerOrigin = window.location.origin === "https://romer.industries" || window.location.origin === "https://www.romer.industries";
+  var route = path && romerOrigin && routeByPath[path];
   if (!route && path && path.indexOf("/uos/") === 0 &&
       /^\/uos\/[a-z0-9][a-z0-9_-]{0,39}$/.test(path)) {
     // Virtual facet projection is not a claim that Squarespace created the page.
@@ -89,7 +90,7 @@
   // Presentation address only: no credentials, object IDs, source bytes or host authority.
   // Config belongs to the embedding site author, not query-string or visitor input.
   var views = Object.freeze({
-    unispace:"home", uos:"home", cognigrex:"home", filespace:"files",
+    unispace:"home", uos:"home", cognigrex:"home", lightspeed:"home", filespace:"files",
     dataspace:"records", sai:"records", printspace:"print", socialspace:"social",
     intelligencespace:"intelligence", intelligence:"intelligence", agent:"agent",
     achilles:"agent", neo:"agent", athene:"agent", load:"connections",
@@ -106,7 +107,7 @@
   });
   var own = function (o,k) { return Object.prototype.hasOwnProperty.call(o,k); };
   var configured = (mount.getAttribute("data-cgx-facet") || "auto").toLowerCase();
-  var facet = configured === "auto" ? (own(aliases,path) ? aliases[path] : route[3]) : configured;
+  var facet = configured === "auto" ? (own(aliases,path) ? aliases[path] : (!romerOrigin && path === "/" ? "unispace" : route[3])) : configured;
   var view = own(views,facet) ? views[facet] : null;
   // Only an explicitly authored HTTPS endpoint is accepted. It is an app entry,
   // not a discovery claim. Its own origin must enforce authentication and rights.
@@ -158,7 +159,8 @@
   }
   var heading = node("section", "cgx-uos-head", undefined, mount);
   node("p", "cgx-uos-overline", "◈", heading);
-  node("h2", "", route[1], heading);
+  var labels = {unispace:"UniSpace",uos:"UniSpace",filespace:"FileSpace",dataspace:"DataSpace",printspace:"PrintSpace",socialspace:"SocialSpace",intelligencespace:"IntelligenceSpace",load:"LOAD",sai:"SAI",studio:"Interface Studio"};
+  node("h2", "", view && own(labels,facet) ? labels[facet] : route[1], heading);
 
   var tags = node("div", "cgx-uos-chips", undefined, heading);
   [view ? "Address: " + facet : "Address held"].forEach(function (v) { node("span", "", v, tags); });
@@ -200,7 +202,7 @@
   if (["button","inline","dialog"].indexOf(presentation) < 0) presentation = "button";
   var entry = node("section", "cgx-uos-entry", undefined, mount);
   if (target) {
-    var link = node("a", "cgx-uos-open", "Open " + (facet === "unispace" ? "UniSpace" : facet), entry);
+    var link = node("a", "cgx-uos-open", "Open " + (own(labels,facet) ? labels[facet] : facet), entry);
     link.href = target.href; link.target = "_blank"; link.rel = "noopener noreferrer";
     if (mount.getAttribute("data-cgx-frame") === "manual" && presentation !== "button" &&
         endpoint.origin !== window.location.origin) {
@@ -213,7 +215,7 @@
         if (surface && typeof surface.remove === "function") surface.remove();
         live = null; surface = null;
         open.setAttribute("aria-expanded","false");
-        if (typeof open.focus === "function") open.focus();
+        if (typeof open.focus === "function" && document.activeElement !== open) open.focus();
       };
       open.setAttribute("aria-expanded","false");
       document.addEventListener && document.addEventListener("cgx:addressed-surface-open", function(e) {
@@ -245,7 +247,7 @@
 
   var nav = node("nav", "cgx-uos-nav", undefined, body);
   nav.setAttribute("aria-label", "Existing public Römer pages");
-  if (window.location.origin === "https://romer.industries" || window.location.origin === "https://www.romer.industries") [
+  if (romerOrigin) [
     ["/", "Home"], ["/green", "Eco"], ["/aus", "Australian capability"],
     ["/emassc", "EMASSC"], ["/inter-sol", "InterSol"],
     ["/gmat", "GMAT"], ["/raphael", "Raphael"], ["/contact-us", "Contact"]
