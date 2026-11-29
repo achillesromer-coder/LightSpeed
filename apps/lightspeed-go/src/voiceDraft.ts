@@ -92,3 +92,17 @@ export function applyConversationalContext(draft: string, selector: string): str
   if (context.selector || context.ambiguous || draft.trimStart().startsWith("@")) return draft;
   return applyGrexDraft(draft, selector);
 }
+
+/** External entry points request a conversation context, never object admission or execution. */
+export function grexContextFromSearch(search: string): {selector: string | null; requestedState: string | null; ambiguous: boolean} {
+  const params = new URLSearchParams(search);
+  const selectors = params.getAll("grex");
+  const states = params.getAll("cgx_state");
+  const none = {selector: null, requestedState: null, ambiguous: false};
+  if (!selectors.length && !states.length) return none;
+  if (selectors.length !== 1 || !VOICE_GREX_SELECTORS.includes(selectors[0]) ||
+      states.length > 1 || (states.length === 1 && !/^S[0-9]{1,8}$/.test(states[0]))) {
+    return {...none, ambiguous: true};
+  }
+  return {selector: selectors[0], requestedState: states[0] ?? null, ambiguous: false};
+}

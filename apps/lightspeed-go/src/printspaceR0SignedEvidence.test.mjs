@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 /** Synthetic Ed25519 test keys are generated in process only. No owner key or
  * actual source-rights, ACL or native DBR evidence is asserted by this suite. */
 import {test} from 'vitest';
@@ -22,7 +23,7 @@ rows=[{'product_id':p,'candidate_object_id':'PS-'+p.upper()+'-CANDIDATE-001',
 print(json.dumps(prepare_r0_host_review(b,c,rows),sort_keys=True))
 `;
 const plan=JSON.parse(execFileSync('python',['-c',SRC],{
-  cwd:new URL('../../../',import.meta.url).pathname,encoding:'utf8',
+  cwd:fileURLToPath(new URL('../../../',import.meta.url)),encoding:'utf8',
 }));
 const roles=['host','registry','rights'];
 const now=1800000000;

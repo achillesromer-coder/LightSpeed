@@ -3,7 +3,7 @@ import "./mobile.css";
 import "./projectFiles.css";
 import "./resultReceipts.css";
 import "./ownerAuth.css";
-import { bindVoiceDraft, applyConversationalContext, conversationalGrexContext, grexDraftStatus, VOICE_GREX_SELECTORS, type DraftSpeechConstructor } from "./voiceDraft";
+import { bindVoiceDraft, applyConversationalContext, conversationalGrexContext, grexDraftStatus, grexContextFromSearch, VOICE_GREX_SELECTORS, type DraftSpeechConstructor } from "./voiceDraft";
 import {
   createCommandEnvelope,
   createDesktopPresenceProbe,
@@ -537,6 +537,16 @@ byId("voice-grex-apply").addEventListener("click", () => {
   }
 });
 renderVoiceGrex();
+const entryContext = grexContextFromSearch(window.location.search);
+if (entryContext.ambiguous) {
+  byId("voice-grex-status").textContent = "Unrecognised or ambiguous external context. Select a Grex before applying.";
+} else if (entryContext.selector) {
+  byId<HTMLSelectElement>("voice-grex").value = entryContext.selector;
+  executionMode.value = "review";
+  byId("voice-grex-status").textContent = "Requested entry context: @" + entryContext.selector +
+    (entryContext.requestedState ? " (" + entryContext.requestedState + ", requested revision)" : "") +
+    ". Review only; object admission and execution are not granted. Use context to apply.";
+}
 const playback = byId("voice-playback-status");
 const stopVoicePlayback = () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
 byId("voice-read-status").addEventListener("click", () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { appendVoiceDraft, bindVoiceDraft, applyGrexDraft, grexDraftStatus, VOICE_GREX_SELECTORS, conversationalGrexContext, applyConversationalContext, type DraftSpeech } from "./voiceDraft";
+import { appendVoiceDraft, bindVoiceDraft, applyGrexDraft, grexDraftStatus, VOICE_GREX_SELECTORS, grexContextFromSearch, conversationalGrexContext, applyConversationalContext, type DraftSpeech } from "./voiceDraft";
 class FakeSpeech implements DraftSpeech {
   static last: FakeSpeech;
   lang=""; continuous=false; interimResults=false;
@@ -59,5 +59,22 @@ describe("conversation-local context", () => {
     expect(applyConversationalContext("Ask @raphael to compare", "neo")).toBe("Ask @raphael to compare");
     expect(applyConversationalContext("Ask @raphael and @athene", "neo")).toBe("Ask @raphael and @athene");
     expect(applyConversationalContext("Review the sources", "romer-grex")).toBe("@romer-grex Review the sources");
+  });
+});
+
+describe("shared URL entry context", () => {
+  it("selects existing registry contexts without treating a revision as admission", () => {
+    for (const selector of VOICE_GREX_SELECTORS) {
+      expect(grexContextFromSearch("?view=command&grex="+selector+"&cgx_state=S92"))
+        .toEqual({selector,requestedState:"S92",ambiguous:false});
+    }
+    expect(grexContextFromSearch("?view=command")).toEqual({selector:null,requestedState:null,ambiguous:false});
+  });
+  it("rejects ambiguous, unknown and malformed parameters", () => {
+    for (const search of ["?grex=neo&grex=achilles","?grex=unknown","?cgx_state=S92",
+      "?grex=neo&cgx_state=invalid","?grex=neo&cgx_state=S91&cgx_state=S92",
+      "?grex=%3Cscript%3E"]) {
+      expect(grexContextFromSearch(search)).toEqual({selector:null,requestedState:null,ambiguous:true});
+    }
   });
 });

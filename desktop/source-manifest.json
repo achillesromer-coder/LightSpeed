@@ -3536,9 +3536,9 @@
       "sha256": "9f664956431ff7596d6fa80c9aa78c0db4ae725084675dfb19b77a196da5f438"
     },
     {
-      "bytes": 26394,
+      "bytes": 28883,
       "path": "LightSpeed_Runtime/lightspeed_runtime/cgx_capability_registry.py",
-      "sha256": "325055c7755258f8d4fb2ab1d72d992d8c6c8dd634573c0c93f60070760696b1"
+      "sha256": "00040e99c7396fef0e196f0514ea8e96aa793331e5af82e116e0815489ff8ae9"
     },
     {
       "bytes": 52257,
@@ -3556,9 +3556,9 @@
       "sha256": "f0996420a0322024e6527287ce65079bef9a94fc815a762cf53e1a9c739d40e6"
     },
     {
-      "bytes": 13402,
+      "bytes": 13982,
       "path": "LightSpeed_Runtime/lightspeed_runtime/cgx_plugin_control.py",
-      "sha256": "7d4371782e8238e5670120b028e5222e2484e7c008c3697bcecfa7efee0f0731"
+      "sha256": "1203d89a3c1856bc66cc3ad5e172bfa24398e0b04a98edd0ea63f64a275890ca"
     },
     {
       "bytes": 8333,
