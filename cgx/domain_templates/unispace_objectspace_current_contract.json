@@ -553,6 +553,414 @@
       "gateClosureClaimed": false,
       "publicRelease": false
     },
+    "universalLibraryAlignment": {
+      "status": "SOURCE_REVIEW_ONLY_NOT_NATIVE_ADMISSION",
+      "root": "cgx:root:cognigrex",
+      "libraryOwner": "existing LOAD/Alexandria and CCC; no parallel catalogue",
+      "existingBindings": {
+        "parentTopology": "cgx/domain_templates/cognigrex_parent_topology.json",
+        "domains": "cgx/domain_templates/domains.json",
+        "toolkits": "cgx/domain_templates/toolkit_registry.json",
+        "loadPR": 205,
+        "loadReviewHead": "e5d78107c04a2e396f6bd3aaa5ab9592a6ce7796",
+        "socialGateIds": [
+          "SS-01",
+          "SS-02",
+          "SS-03",
+          "SS-04",
+          "SS-05",
+          "SS-06"
+        ],
+        "preserveHistoricalRegister": true
+      },
+      "facets": [
+        "LOAD.Lite",
+        "LOAD/Alexandria",
+        "CCC",
+        "Create Your Collective",
+        "FileSpace",
+        "DataSpace",
+        "ProfileSpace",
+        "SocialSpace",
+        "IntelligenceSpace",
+        "PrintSpace",
+        "PinSpace",
+        "UniSpace",
+        "SAI",
+        "Raphael",
+        "DBR",
+        "Frontier/Overlay/Resolve",
+        "Romer",
+        "Eco",
+        "EMASSC",
+        "LightSpeed",
+        "Toolkits"
+      ],
+      "entityModel": {
+        "states": [
+          "AGGREGATE",
+          "SOURCE_OCCURRENCE",
+          "REFERENCED_NON_USER",
+          "UNRESOLVED",
+          "CLAIM_ELIGIBLE",
+          "CLAIMED",
+          "NATIVE_ADMITTED",
+          "ACTIVE",
+          "WITHDRAWN"
+        ],
+        "existenceIndependentOfMembership": true,
+        "aggregateNotPersonInventory": true,
+        "noMassPersonPreMint": true,
+        "noShadowProfiles": true,
+        "noGlobalNonUserDirectory": true,
+        "nonUserReferencePurposeBound": true,
+        "nonUserReferenceVisibility": "SOURCE_CONTEXT_OR_PRIVATE_AUTHORISED_OCCURRENCE",
+        "noNonUserRecommendationTarget": true,
+        "noUnsolicitedOutreach": true,
+        "noNonUserSocialAccount": true,
+        "noMinorProfiling": true,
+        "noSensitiveInference": true,
+        "noBulkIdentityLinkage": true,
+        "nonUserStatus": "NO_VERIFIED_PARTICIPATION_IN_THIS_CONTEXT",
+        "claimRequiresVerifiedAssociation": true,
+        "claimDoesNotConferSourceOwnership": true,
+        "claimDoesNotExposeOtherUsersPrivateRecords": true,
+        "correctionAndSuppressionWithoutAccount": true
+      },
+      "population": {
+        "aggregateSourceEpochAndUncertainty": true,
+        "verifiedMembershipCountSeparate": true,
+        "nonUserCountNotInferredBySubtraction": true,
+        "distinctCounts": [
+          "aggregate estimates",
+          "source references",
+          "verified participants",
+          "active eligible participants"
+        ]
+      },
+      "relationships": {
+        "typedClaims": [
+          "mentioned_in",
+          "authored",
+          "invented",
+          "registered_role",
+          "cited",
+          "asserted_by",
+          "member_of",
+          "licensed_to",
+          "consented_relationship"
+        ],
+        "unilateralAssertionNotBilateral": true,
+        "privateContextDefault": true,
+        "disputedClaimsPreservedWithCorrection": true,
+        "noRelationshipInferenceFromCoOccurrence": true,
+        "noAutomaticPublicGraph": true
+      },
+      "hydration": {
+        "reuseExistingH0H3": true,
+        "proposedMeaning": {
+          "H0": "source pointer and minimal permitted discovery metadata",
+          "H1": "qualified permitted metadata",
+          "H2": "selected authorised fields/excerpts/dependencies",
+          "H3": "complete authorised original where permitted"
+        },
+        "sourceOccurrenceAndRevisionBoundAcl": true,
+        "contentHashNotAuthority": true,
+        "partialHydrationDoesNotAuthorizeRemainder": true,
+        "recheckOnReadAndRedistribution": true,
+        "offlineRevocationExpiryFailClosed": true,
+        "unavailableBytesRemainFrontier": true,
+        "noTrainingByRetrieval": true
+      },
+      "ip": {
+        "classes": [
+          "patent",
+          "trade_mark",
+          "registered_design",
+          "plant_breeders_right",
+          "copyright",
+          "software_license",
+          "database_right",
+          "trade_secret",
+          "traditional_knowledge",
+          "contractual_license",
+          "public_domain"
+        ],
+        "distinguishInventorApplicantOwnerLicensee": true,
+        "territoryStatusAndEffectiveDate": true,
+        "mintNotLegalTitle": true,
+        "noAutomaticAssignmentOrLicence": true,
+        "patentPublicationNotFreedomToOperate": true,
+        "unpublishedTradeSecretsPrivate": true,
+        "unknownRights": "REFERENCE_OR_HOLD",
+        "copyrightNoAustralianGeneralRegister": true,
+        "ipAddressNotIdentityOrResidenceProof": true
+      },
+      "ruleSeries": {
+        "inheritSocialSafety": true,
+        "publicDoesNotMeanOpenOrLawfulToAggregate": true,
+        "purposeNecessityPrivacyReview": true,
+        "sourceTermsAndRateLimits": true,
+        "licensePerOccurrence": true,
+        "governmentAccessRestrictionsApply": true,
+        "noProtectedRegistryIngest": true,
+        "noAddressOrContactHarvest": true,
+        "noPersistentGlobalPersonGraph": true,
+        "noCrossBorderTransferWithoutQualification": true,
+        "sourceMetadataNotVerifiedRulePack": true
+      },
+      "sourceRecord": [
+        "authority",
+        "source URI",
+        "dataset or record identifier",
+        "jurisdiction",
+        "record type",
+        "source revision/epoch",
+        "retrieval time",
+        "content digest when retrieved",
+        "licence and permitted operations",
+        "privacy/purpose assessment",
+        "retention and refresh",
+        "provenance and uncertainty",
+        "access scope",
+        "supersession"
+      ],
+      "sources": [
+        {
+          "id": "AU-DATA",
+          "category": "government",
+          "uri": "https://data.gov.au/",
+          "mode": "catalogue discovery",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-QLD-DATA",
+          "category": "government",
+          "uri": "https://www.data.qld.gov.au/",
+          "mode": "catalogue discovery",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-ABS",
+          "category": "population-statistics",
+          "uri": "https://www.abs.gov.au/statistics/application-programming-interfaces-apis/data-api-user-guide",
+          "mode": "aggregate API",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "UN-WPP",
+          "category": "population-statistics",
+          "uri": "https://population.un.org/wpp",
+          "mode": "aggregate API",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "UN-SDG",
+          "category": "government-statistics",
+          "uri": "https://unstats.un.org/sdgapi/swagger/",
+          "mode": "aggregate API",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "WB",
+          "category": "economy-development",
+          "uri": "https://data.worldbank.org/",
+          "mode": "aggregate API",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-GA",
+          "category": "geography",
+          "uri": "https://www.ga.gov.au/scientific-topics/national-location-information/national-geospatial-data",
+          "mode": "catalogue discovery",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-LAW",
+          "category": "legislation",
+          "uri": "https://www.legislation.gov.au/",
+          "mode": "authoritative text discovery",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-OAIC",
+          "category": "privacy",
+          "uri": "https://www.oaic.gov.au/privacy/australian-privacy-principles/australian-privacy-principles-guidelines",
+          "mode": "authoritative guidance",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-ESAFETY",
+          "category": "online-safety",
+          "uri": "https://www.esafety.gov.au/industry/codes/register-online-industry-codes-standards",
+          "mode": "authoritative guidance",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-IP",
+          "category": "intellectual-property",
+          "uri": "https://www.ipaustralia.gov.au/tools-and-research/professional-resources/open-ip-data",
+          "mode": "source-specific metadata and rights review",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-IP-API",
+          "category": "intellectual-property",
+          "uri": "https://portal.api.ipaustralia.gov.au/",
+          "mode": "qualified API",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "WIPO",
+          "category": "intellectual-property",
+          "uri": "https://www.wipo.int/en/web/ip-resources",
+          "mode": "reference discovery; terms apply",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "EPO",
+          "category": "intellectual-property",
+          "uri": "https://www.epo.org/en/service-support/useful-links/databases",
+          "mode": "reference discovery; terms apply",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-ABN",
+          "category": "organisations",
+          "uri": "https://abr.business.gov.au/Tools/WebServices",
+          "mode": "business purpose query only",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "AU-ASIC",
+          "category": "organisations",
+          "uri": "https://www.asic.gov.au/online-services/search-asic-registers",
+          "mode": "purpose-limited official lookup",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "CROSSREF",
+          "category": "scholarly-metadata",
+          "uri": "https://www.crossref.org/documentation/retrieve-metadata/rest-api/",
+          "mode": "metadata API",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "OPENALEX",
+          "category": "scholarly-metadata",
+          "uri": "https://openalex.org/transparency",
+          "mode": "metadata only; person-context review",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "ORCID",
+          "category": "scholarly-identity",
+          "uri": "https://info.orcid.org/public-client-terms-of-service/",
+          "mode": "consent/terms qualified lookup",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "WHO",
+          "category": "public-health",
+          "uri": "https://www.who.int/data/gho",
+          "mode": "aggregate data",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "FAO",
+          "category": "food-agriculture",
+          "uri": "https://www.fao.org/faostat/en/",
+          "mode": "aggregate data",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "GBIF",
+          "category": "biodiversity",
+          "uri": "https://techdocs.gbif.org/en/data-use/api-introduction",
+          "mode": "qualified API; sensitive locality controls",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "NASA",
+          "category": "space-science",
+          "uri": "https://api.nasa.gov/",
+          "mode": "qualified API",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        },
+        {
+          "id": "CC",
+          "category": "rights-vocabulary",
+          "uri": "https://creativecommons.org/share-your-work/use-remix/cc-licenses/",
+          "mode": "licence interpretation reference",
+          "qualification": "DISCOVERY_REFERENCE_ONLY"
+        }
+      ],
+      "historicalLibraryCandidates": [
+        "Wikipedia",
+        "Wikidata",
+        "Kiwix/ZIM",
+        "Open Tree of Life",
+        "OpenStreetMap",
+        "Natural Earth",
+        "Freedoom",
+        "Blender Open Movies",
+        "Internet Archive",
+        "OpenGameArt",
+        "NASA PDS",
+        "GMAT"
+      ],
+      "frontierCategories": [
+        "all national/state/local government catalogues and legislation",
+        "national IP offices",
+        "national libraries and archives",
+        "standards bodies and technical specifications",
+        "transport/energy/infrastructure",
+        "meteorology/climate/ocean",
+        "geology/materials",
+        "taxonomy and ecological observations",
+        "education and credentials",
+        "public finance and economic data",
+        "open software and packages",
+        "media and cultural heritage",
+        "humanitarian and disaster information",
+        "Indigenous cultural and data sovereignty",
+        "accessibility and language"
+      ],
+      "nationalExpansion": {
+        "discoveryByJurisdictionAndPublisher": true,
+        "coverageManifestRequired": true,
+        "neverClaimUniversalCoverage": true,
+        "qualificationBeforeAnyBodyIngest": true
+      },
+      "mint": {
+        "resolveExistingObjectBeforeMint": true,
+        "identityClassAndSourceAuthorityDistinct": true,
+        "dependencyClosureRequired": true,
+        "rightsAndOccurrenceRequired": true,
+        "publicReferenceNotAssetOwnership": true,
+        "referenceManifestBeforePayload": true,
+        "nativeIssuerLeaseAndDBRRequired": true,
+        "productionMint": false,
+        "publicLaunch": false
+      },
+      "testsRequired": [
+        "non-user reference does not create account or public directory",
+        "same name is not equivalence",
+        "claim does not reveal private third-party edge",
+        "revoked scope blocks H2/H3",
+        "identical bytes do not grant occurrence rights",
+        "public source without license does not authorize copy",
+        "aggregate count never becomes roster",
+        "patent publication is not title or use permission",
+        "unresolved source stays frontier",
+        "non-user access correction and suppression without account",
+        "no cross-context public person index",
+        "unknown jurisdiction and stale rule hold affected action"
+      ],
+      "runtimeEnforcementVerified": false,
+      "sourceBodiesIngested": false,
+      "nativeAdmission": false
+    },
     "scientificAdmission": {
       "status": "SOURCE_REVIEW_CONTRACT_NOT_RUNTIME_ENFORCEMENT",
       "existingRoot": "cgx:root:cognigrex",
