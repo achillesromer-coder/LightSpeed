@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { appendVoiceDraft, bindVoiceDraft, type DraftSpeech } from "./voiceDraft";
+import { appendVoiceDraft, bindVoiceDraft, applyGrexDraft, grexDraftStatus, VOICE_GREX_SELECTORS, type DraftSpeech } from "./voiceDraft";
 class FakeSpeech implements DraftSpeech {
   static last: FakeSpeech;
   lang=""; continuous=false; interimResults=false;
@@ -25,4 +25,25 @@ describe("voice draft",()=>{
   it("edits draft only on final speech",()=>{const f=fixture();f.click();const r=FakeSpeech.last;r.onresult?.({results:[{isFinal:false,0:{transcript:"interim"}}]});expect(f.input.value).toBe("Existing");r.onresult?.({results:[{isFinal:true,0:{transcript:"spoken"}}]});expect(f.input.value).toBe("Existing spoken");expect(f.events()).toBe(1);expect(f.status.textContent).toContain("before pressing Send");});
   it("does not overwrite edits or accept stale events",()=>{const f=fixture();f.click();const r=FakeSpeech.last;f.input.value="Manual edit";r.onresult?.({results:[{isFinal:true,0:{transcript:"spoken"}}]});expect(f.input.value).toBe("Manual edit");expect(f.events()).toBe(0);f.click();const second=FakeSpeech.last;f.click();expect(second.aborted).toBe(true);second.onresult?.({results:[{isFinal:true,0:{transcript:"late"}}]});expect(f.input.value).toBe("Manual edit");});
   it("falls back when insecure",()=>{const f=fixture(false);expect(f.button.hidden).toBe(true);expect(f.status.textContent).toContain("keyboard microphone");});
+});
+
+describe("voice Grex context",()=>{
+  it("uses the existing nine selectors without assigning execution authority",()=>{
+    expect(VOICE_GREX_SELECTORS).toEqual(["achilles","neo","athene","raphael","cognigrex","romer-grex","eco-grex","emassc","lightspeed"]);
+    expect(applyGrexDraft("review evidence","romer-grex")).toBe("@romer-grex review evidence");
+    expect(grexDraftStatus("@romer-grex review evidence")).toContain("independent Desktop floor");
+  });
+  it("preserves explicit user routes and refuses unknown selections and truncation",()=>{
+    expect(applyGrexDraft("@raphael /test","achilles")).toBe("@raphael /test");
+    expect(applyGrexDraft("@custom /test","achilles")).toBe("@custom /test");
+    expect(()=>applyGrexDraft("test","unknown")).toThrow("Unknown CGX selector");
+    expect(()=>applyGrexDraft("x".repeat(4000),"achilles")).toThrow("Draft too long");
+  });
+  it("stops the recognizer after accepting one final result",()=>{
+    const f=fixture();f.click();const r=FakeSpeech.last;
+    r.onresult?.({results:[{isFinal:true,0:{transcript:"test"}}]});
+    expect(r.aborted).toBe(true);
+    r.onresult?.({results:[{isFinal:true,0:{transcript:"late"}}]});
+    expect(f.input.value).toBe("Existing test");expect(f.events()).toBe(1);
+  });
 });

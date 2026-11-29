@@ -3,7 +3,7 @@ import "./mobile.css";
 import "./projectFiles.css";
 import "./resultReceipts.css";
 import "./ownerAuth.css";
-import { bindVoiceDraft, type DraftSpeechConstructor } from "./voiceDraft";
+import { bindVoiceDraft, applyGrexDraft, grexDraftStatus, VOICE_GREX_SELECTORS, type DraftSpeechConstructor } from "./voiceDraft";
 import {
   createCommandEnvelope,
   createDesktopPresenceProbe,
@@ -122,8 +122,11 @@ app.innerHTML = `
           <form id="command-form">
             <label class="field field-wide"><span>Command</span><textarea id="instruction" rows="7" placeholder="Example: Reconcile a project, run bounded checks, write its receipt to Drive and return it here for approval." required></textarea></label>
             <div class="actions">
+              <label class="field"><span>Achilles conversation context</span><select id="voice-grex">${VOICE_GREX_SELECTORS.map(s => `<option value="${s}">${s}</option>`).join("")}</select></label>
+              <button id="voice-grex-apply" type="button">Apply context to draft</button>
               <button id="voice-draft" type="button">Dictate draft</button>
               <small id="voice-draft-status" role="status" aria-live="polite">Optional browser speech recognition may use your browser provider's speech service. It only edits the command draft; nothing is submitted automatically.</small>
+              <small id="voice-grex-status" role="status" aria-live="polite">No explicit Grex context.</small>
             </div>
             <div class="form-grid">
               <label class="field"><span>Route</span><select id="target-floor">${FLOORS.map((floor) => `<option value="${floor}">${floor}</option>`).join("")}</select></label>
@@ -138,6 +141,8 @@ app.innerHTML = `
             </div>
           </form>
           <div id="command-result" class="result" aria-live="polite"></div>
+          <div class="actions"><button id="voice-read-status" type="button">Read submission status aloud</button><button id="voice-stop-status" type="button">Stop speaking</button></div>
+          <small id="voice-playback-status" role="status" aria-live="polite">Optional browser speech playback reads submission status only, not a live agent response. It may use a browser speech provider.</small>
         </article>
 
         <aside class="panel guardrail-panel">
@@ -505,7 +510,41 @@ const renderRoute = (): void => {
   const gate = currentAuthorityContract?.canonical_gate_id;
   routePreview.innerHTML = `<strong>Achilles route:</strong> ${routed} is primary. Neo coordinates and proof returns to this gate.${gate ? ` <small>Authority: ${escapeHtml(gate)}</small>` : " <small>Waiting for the Desktop authority contract.</small>"}`;
 };
+const renderVoiceGrex = (): void => {
+  byId("voice-grex-status").textContent = grexDraftStatus(instruction.value);
+};
 instruction.addEventListener("input", renderRoute);
+instruction.addEventListener("input", renderVoiceGrex);
+byId("voice-grex-apply").addEventListener("click", () => {
+  try {
+    instruction.value = applyGrexDraft(instruction.value, byId<HTMLSelectElement>("voice-grex").value);
+    executionMode.value = "review";
+    instruction.dispatchEvent(new Event("input", {bubbles:true}));
+  } catch (error) {
+    byId("voice-grex-status").textContent = error instanceof Error ? error.message : "Context could not be applied.";
+  }
+});
+renderVoiceGrex();
+const playback = byId("voice-playback-status");
+const stopVoicePlayback = () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
+byId("voice-read-status").addEventListener("click", () => {
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+    playback.textContent = "Browser speech playback unavailable."; return;
+  }
+  const statusText = byId("command-result").textContent?.trim();
+  if (!statusText) { playback.textContent = "No submission status to read."; return; }
+  stopVoicePlayback();
+  const utterance = new SpeechSynthesisUtterance(statusText.slice(0, 1000));
+  utterance.lang = navigator.language || "en-AU";
+  utterance.onerror = () => { playback.textContent = "Speech playback unavailable or interrupted."; };
+  utterance.onend = () => { playback.textContent = "Status playback finished."; };
+  try { window.speechSynthesis.speak(utterance); playback.textContent = "Reading submission status aloud."; }
+  catch { playback.textContent = "Speech playback unavailable."; }
+});
+byId("voice-stop-status").addEventListener("click", () => {
+  stopVoicePlayback(); playback.textContent = "Playback stopped.";
+});
+window.addEventListener("pagehide", stopVoicePlayback);
 const speechWindow = window as unknown as { SpeechRecognition?: DraftSpeechConstructor; webkitSpeechRecognition?: DraftSpeechConstructor };
 const disposeVoiceDraft = bindVoiceDraft(instruction, byId<HTMLButtonElement>("voice-draft"),
   byId<HTMLElement>("voice-draft-status"), speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition,

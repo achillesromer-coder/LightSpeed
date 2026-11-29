@@ -1,3 +1,5 @@
+import selectorRegistry from "../../../plugins/source/selector_shortcalls.json";
+
 /** Voice is a draft input, never a command or authority channel. */
 export interface DraftSpeech {
   lang: string;
@@ -37,7 +39,7 @@ export function bindVoiceDraft(input: HTMLTextAreaElement, button: HTMLButtonEle
     let settled = false;
     const finish = (message: string) => {
       if (active !== rec) return;
-      active = null; button.textContent = "Dictate draft"; status.textContent = message;
+      active = null; try { rec.abort(); } catch {} button.textContent = "Dictate draft"; status.textContent = message;
     };
     rec.onresult = event => {
       if (active !== rec || settled) return;
@@ -56,4 +58,21 @@ export function bindVoiceDraft(input: HTMLTextAreaElement, button: HTMLButtonEle
   };
   button.addEventListener("click", click);
   return () => { stop(); button.removeEventListener("click", click); };
+}
+
+/** Selectors are a conversational context, not floor identity or permission. */
+export const VOICE_GREX_SELECTORS = Object.keys(selectorRegistry.selectors);
+export function applyGrexDraft(original: string, selector: string): string {
+  if (!VOICE_GREX_SELECTORS.includes(selector)) throw new TypeError("Unknown CGX selector");
+  const draft = original.trim();
+  // Preserve explicit user routing, including unfamiliar selectors for review.
+  if (draft.startsWith("@")) return original;
+  const prefix = "@" + selector + " ";
+  if (prefix.length + draft.length > MAX_VOICE_DRAFT) throw new RangeError("Draft too long for Grex context");
+  return prefix + draft;
+}
+export function grexDraftStatus(original: string): string {
+  const explicit = original.trimStart().match(/^@([^\s/]+)/u)?.[1];
+  if (!explicit) return "No explicit Grex context; existing floor suggestion applies.";
+  return "Requested context: @" + explicit + ". Review this selector and the independent Desktop floor before sending.";
 }
