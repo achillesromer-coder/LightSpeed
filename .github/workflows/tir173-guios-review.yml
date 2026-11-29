@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - "cgx/runtime/tir173/**"
-      - "docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/geometry_language/T173_NEO_ROLE_PROJECTION.review.json"
+      - "docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/**"
       - "cgx/component_atlas/component_interaction_map_v0_1.json"
       - "apps/lightspeed-go/src/**"
       - "apps/lightspeed-go/package.json"
@@ -16,7 +16,7 @@ on:
       - "ops/canonical-queue-index-20261115"
     paths:
       - "cgx/runtime/tir173/**"
-      - "docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/geometry_language/T173_NEO_ROLE_PROJECTION.review.json"
+      - "docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/**"
       - "cgx/component_atlas/component_interaction_map_v0_1.json"
       - "apps/lightspeed-go/src/**"
       - ".github/workflows/tir173-guios-review.yml"
@@ -45,6 +45,11 @@ jobs:
           node --test cgx/runtime/tir173/tir173_interaction.test.mjs
           node --test cgx/runtime/tir173/tir173_interaction_atlas.test.mjs
           node --test cgx/runtime/tir173/tir173_neo_review_import.test.mjs
+      - name: Verify existing Neo and Raphael review pilots without activation
+        run: |
+          node --test "docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/neo_temporal_pilot.test.mjs"
+          node --test "docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/geometry_language/cgx_geometry_language.test.mjs"
+          node --test "docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/geometry_language/cgx_geometry_distinctness_guard.test.mjs"
       - name: Install locked GO dependencies
         working-directory: apps/lightspeed-go
         run: npm ci --no-audit --no-fund
