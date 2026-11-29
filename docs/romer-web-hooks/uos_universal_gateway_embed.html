@@ -1,11 +1,12 @@
-<!-- CGX / UniSpace universal public gateway v0.1 | review-only static embed
+<!-- CGX / UniSpace universal addressed gateway v0.2 | review-only source
      Add this one block to a selected Squarespace Code Block; do not treat its
      presence as an authenticated peer, a release, or a backend implementation. -->
-<div id="cgx-uos-gateway" data-cgx-gateway="0.1" aria-live="polite"></div>
+<div id="cgx-uos-gateway" data-cgx-gateway="0.2" data-cgx-endpoint="https://lightspeed-go.nathaniel-b.chatgpt.site/" data-cgx-facet="auto" data-cgx-presentation="button" data-cgx-frame="off" aria-live="polite"></div>
 <script>
 (function () {
   "use strict";
-  var mount = document.getElementById("cgx-uos-gateway");
+  var adjacent = document.currentScript && document.currentScript.previousElementSibling;
+  var mount = adjacent && adjacent.getAttribute("data-cgx-gateway") ? adjacent : document.getElementById("cgx-uos-gateway");
   if (!mount || mount.getAttribute("data-mounted") === "true") return;
   mount.setAttribute("data-mounted", "true");
 
@@ -85,6 +86,44 @@
   }
   if (!route) route = [path || "(invalid)", "Unmapped route", "unmapped", "none", "unknown"];
 
+  // Presentation address only: no credentials, object IDs, source bytes or host authority.
+  // Config belongs to the embedding site author, not query-string or visitor input.
+  var views = Object.freeze({
+    unispace:"home", uos:"home", cognigrex:"home", filespace:"files",
+    dataspace:"records", sai:"records", printspace:"print", socialspace:"social",
+    intelligencespace:"intelligence", intelligence:"intelligence", agent:"agent",
+    achilles:"agent", neo:"agent", athene:"agent", load:"connections",
+    connections:"connections", studio:"studio", compose:"compose",
+    crosswalk:"crosswalk", stacks:"stacks", document:"document",
+    romer:"crosswalk", eco:"crosswalk", emassc:"crosswalk", raphael:"crosswalk"
+  });
+  var aliases = Object.freeze({
+    "/unispace":"unispace", "/filespace":"filespace", "/dataspace":"dataspace",
+    "/printspace":"printspace", "/socialspace":"socialspace",
+    "/intelligencespace":"intelligencespace", "/load":"load", "/sai":"sai",
+    "/cgx/unispace":"unispace", "/cgx/filespace":"filespace",
+    "/cgx/dataspace":"dataspace", "/cgx/printspace":"printspace"
+  });
+  var own = function (o,k) { return Object.prototype.hasOwnProperty.call(o,k); };
+  var configured = (mount.getAttribute("data-cgx-facet") || "auto").toLowerCase();
+  var facet = configured === "auto" ? (own(aliases,path) ? aliases[path] : route[3]) : configured;
+  var view = own(views,facet) ? views[facet] : null;
+  // Only an explicitly authored HTTPS endpoint is accepted. It is an app entry,
+  // not a discovery claim. Its own origin must enforce authentication and rights.
+  var endpoint = null, target = null;
+  try {
+    var rawEndpoint = mount.getAttribute("data-cgx-endpoint") || "";
+    if (rawEndpoint.length > 2048 || !/^https:\/\//i.test(rawEndpoint)) throw Error("endpoint");
+    var candidate = new URL(rawEndpoint);
+    if (candidate.protocol !== "https:" || candidate.username || candidate.password ||
+        candidate.search || candidate.hash) throw Error("endpoint");
+    endpoint = candidate;
+    if (view) {
+      target = new URL(endpoint.href);
+      if (view !== "home") target.hash = "view=" + view;
+    }
+  } catch (_) { endpoint = null; target = null; }
+
   var caps = Object.freeze(["public.route.read", "public.capability.describe", "public.handoff.prepare"]);
   var discovered = Object.freeze({
     schema: "CGX-PUBLIC-DISCOVERY/0.1",
@@ -94,6 +133,9 @@
     page_title: route[1],
     page_type: route[2],
     facet: route[3],
+    addressed_facet: view ? facet : null,
+    addressed_view: view,
+    presentation_transport: target ? "configured_https_entry" : "held",
     route_evidence: route[4],
     bootstrap: "static-minimal",
     hydration: "explicit-after-authorisation",
@@ -115,13 +157,14 @@
     return n;
   }
   var heading = node("section", "cgx-uos-head", undefined, mount);
-  node("p", "cgx-uos-overline", "CGX / UniSpace · context gateway", heading);
+  node("p", "cgx-uos-overline", "◈", heading);
   node("h2", "", route[1], heading);
-  node("p", "cgx-uos-muted", "Page URL resolves a public facet only. Local runtime, peer identity, storage access, signing and minting remain independently controlled.", heading);
-  var tags = node("div", "cgx-uos-chips", undefined, heading);
-  [route[2], "facet: " + route[3], "route: " + route[4]].forEach(function (v) { node("span", "", v, tags); });
 
-  var body = node("section", "cgx-uos-body", undefined, mount);
+  var tags = node("div", "cgx-uos-chips", undefined, heading);
+  [view ? "Address: " + facet : "Address held"].forEach(function (v) { node("span", "", v, tags); });
+
+  var body = node("details", "cgx-uos-body", undefined, mount);
+  node("summary", "", "Context and evidence boundaries", body);
   node("h3", "", "Minimal entry manifest", body);
   var definitions = [
     ["Route", route[0]], ["Authority", "Public discovery only"],
@@ -150,9 +193,59 @@
       status.textContent = "Clipboard permission denied. No changes made.";
     });
   });
-  var nav = node("nav", "cgx-uos-nav", undefined, mount);
+  // The legacy diagnostic is secondary. The actual application is never cloned.
+  // Default is a real navigation link. Inline/dialog framing is separately enabled
+  // by the site author and initiated by a user; no frame load is a session proof.
+  var presentation = mount.getAttribute("data-cgx-presentation") || "button";
+  if (["button","inline","dialog"].indexOf(presentation) < 0) presentation = "button";
+  var entry = node("section", "cgx-uos-entry", undefined, mount);
+  if (target) {
+    var link = node("a", "cgx-uos-open", "Open " + (facet === "unispace" ? "UniSpace" : facet), entry);
+    link.href = target.href; link.target = "_blank"; link.rel = "noopener noreferrer";
+    if (mount.getAttribute("data-cgx-frame") === "manual" && presentation !== "button" &&
+        endpoint.origin !== window.location.origin) {
+      var open = node("button", "", "Open here", entry);
+      open.type = "button";
+      var live = null, surface = null;
+      var close = function () {
+        if (!live) return;
+        if (surface && typeof surface.close === "function" && surface.open) surface.close();
+        if (surface && typeof surface.remove === "function") surface.remove();
+        live = null; surface = null;
+        open.setAttribute("aria-expanded","false");
+        if (typeof open.focus === "function") open.focus();
+      };
+      open.setAttribute("aria-expanded","false");
+      document.addEventListener && document.addEventListener("cgx:addressed-surface-open", function(e) {
+        if (e.detail !== mount) close();
+      });
+      open.addEventListener("click", function () {
+        if (live) { close(); return; }
+        document.dispatchEvent && document.dispatchEvent(new CustomEvent("cgx:addressed-surface-open",{detail:mount}));
+        var useDialog = presentation === "dialog" && typeof document.createElement("dialog").showModal === "function";
+        surface = node(useDialog ? "dialog" : "section", "cgx-uos-surface", undefined, entry);
+        surface.setAttribute("aria-label","Addressed UniSpace surface");
+        var stop = node("button","","Close",surface); stop.type = "button";
+        stop.addEventListener("click", close);
+        if (useDialog) surface.addEventListener("cancel", function(e){e.preventDefault();close();});
+        live = node("iframe","cgx-uos-frame",undefined,surface);
+        live.setAttribute("title","Addressed UniSpace view");
+        live.setAttribute("referrerpolicy","no-referrer");
+        live.setAttribute("sandbox","allow-scripts allow-same-origin allow-forms allow-downloads");
+        live.setAttribute("loading","lazy");
+        live.src = target.href;
+        node("p","cgx-uos-muted","If framing or sign-in is unavailable, use the direct link. A displayed frame is not authentication or native node admission.",surface);
+        open.setAttribute("aria-expanded","true");
+        if(useDialog) surface.showModal();
+      });
+    }
+  } else {
+    node("p","cgx-uos-muted","No compatible configured application address for this facet. Existing page controls remain available.",entry);
+  }
+
+  var nav = node("nav", "cgx-uos-nav", undefined, body);
   nav.setAttribute("aria-label", "Existing public Römer pages");
-  [
+  if (window.location.origin === "https://romer.industries" || window.location.origin === "https://www.romer.industries") [
     ["/", "Home"], ["/green", "Eco"], ["/aus", "Australian capability"],
     ["/emassc", "EMASSC"], ["/inter-sol", "InterSol"],
     ["/gmat", "GMAT"], ["/raphael", "Raphael"], ["/contact-us", "Contact"]
@@ -168,18 +261,25 @@
 })();
 </script>
 <style>
-#cgx-uos-gateway{font:inherit;color:#e9f5f2;background:#081b20;border:1px solid #38646a;border-radius:18px;padding:22px;max-width:100%;box-sizing:border-box}
-#cgx-uos-gateway .cgx-uos-overline{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#80d2bf}
-#cgx-uos-gateway h2{font-size:clamp(24px,3vw,38px);margin:6px 0 10px;line-height:1.12}
-#cgx-uos-gateway h3{font-size:17px;margin:0 0 12px}
-#cgx-uos-gateway .cgx-uos-muted{color:#bacfd1;font-size:14px;line-height:1.55}
-#cgx-uos-gateway .cgx-uos-chips,#cgx-uos-gateway .cgx-uos-actions,#cgx-uos-gateway .cgx-uos-nav{display:flex;flex-wrap:wrap;gap:8px}
-#cgx-uos-gateway .cgx-uos-chips span{border:1px solid #38646a;border-radius:99px;padding:6px 9px;color:#c6e3de;font-size:12px}
-#cgx-uos-gateway .cgx-uos-body{margin:16px 0;border-top:1px solid #38646a;padding-top:18px}
-#cgx-uos-gateway .cgx-uos-facts{display:grid;grid-template-columns:minmax(90px,1fr) 3fr;gap:8px 12px;font-size:14px;margin:0 0 20px}
-#cgx-uos-gateway dt{color:#80d2bf}#cgx-uos-gateway dd{margin:0;overflow-wrap:anywhere}
-#cgx-uos-gateway button{cursor:pointer;border:1px solid #8bddd0;background:#173b3b;color:#f2fffb;border-radius:10px;padding:11px 14px}
-#cgx-uos-gateway .cgx-uos-nav{border-top:1px solid #38646a;padding-top:14px}
-#cgx-uos-gateway .cgx-uos-nav a{color:#b5f5df;font-size:13px}
-@media(max-width:650px){#cgx-uos-gateway{padding:15px}#cgx-uos-gateway .cgx-uos-facts{grid-template-columns:1fr}}
+[data-cgx-gateway]{font:inherit;color:#e9f5f2;background:#081b20;border:1px solid #38646a;border-radius:18px;padding:22px;max-width:100%;box-sizing:border-box}
+[data-cgx-gateway] .cgx-uos-overline{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#80d2bf}
+[data-cgx-gateway] h2{font-size:clamp(24px,3vw,38px);margin:6px 0 10px;line-height:1.12}
+[data-cgx-gateway] h3{font-size:17px;margin:0 0 12px}
+[data-cgx-gateway] .cgx-uos-muted{color:#bacfd1;font-size:14px;line-height:1.55}
+[data-cgx-gateway] .cgx-uos-chips,[data-cgx-gateway] .cgx-uos-actions,[data-cgx-gateway] .cgx-uos-nav{display:flex;flex-wrap:wrap;gap:8px}
+[data-cgx-gateway] .cgx-uos-chips span{border:1px solid #38646a;border-radius:99px;padding:6px 9px;color:#c6e3de;font-size:12px}
+[data-cgx-gateway] .cgx-uos-body{margin:16px 0;border-top:1px solid #38646a;padding-top:18px}
+[data-cgx-gateway] .cgx-uos-facts{display:grid;grid-template-columns:minmax(90px,1fr) 3fr;gap:8px 12px;font-size:14px;margin:0 0 20px}
+[data-cgx-gateway] dt{color:#80d2bf}[data-cgx-gateway] dd{margin:0;overflow-wrap:anywhere}
+[data-cgx-gateway] button{cursor:pointer;border:1px solid #8bddd0;background:#173b3b;color:#f2fffb;border-radius:10px;padding:11px 14px}
+[data-cgx-gateway] .cgx-uos-nav{border-top:1px solid #38646a;padding-top:14px}
+[data-cgx-gateway] .cgx-uos-nav a{color:#b5f5df;font-size:13px}
+@media(max-width:650px){[data-cgx-gateway]{padding:15px}[data-cgx-gateway] .cgx-uos-facts{grid-template-columns:1fr}}
+[data-cgx-gateway] .cgx-uos-entry{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+[data-cgx-gateway] .cgx-uos-open{display:inline-block;padding:11px 14px;border:1px solid #8bddd0;border-radius:10px;color:#f2fffb;text-decoration:none}
+[data-cgx-gateway] .cgx-uos-surface{box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid #38646a;border-radius:12px;color:#e9f5f2;background:#081b20}
+[data-cgx-gateway] dialog.cgx-uos-surface{width:min(94vw,1200px);max-height:90dvh;overflow:auto}
+[data-cgx-gateway] dialog::backdrop{background:#03090bc0}
+[data-cgx-gateway] .cgx-uos-frame{display:block;width:100%;height:clamp(360px,72vh,1000px);border:0;margin:8px 0}
+[data-cgx-gateway] :is(a,button,summary):focus-visible{outline:2px solid #9ae5d8;outline-offset:3px}
 </style>
