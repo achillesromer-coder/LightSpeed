@@ -5,7 +5,7 @@ function canonical(value){
   if(typeof value==="number"&&Number.isFinite(value)) return value;
   if(Array.isArray(value)) return value.map(canonical);
   if(value&&typeof value==="object"&&Object.getPrototypeOf(value)===Object.prototype){
-    const out={}; for(const k of Object.keys(value).sort()){if(value[k]!==undefined)out[k]=canonical(value[k]);}return out;
+    return Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,canonical(value[k])]));
   }
   throw new Error("unsupported-json-value");
 }
@@ -20,8 +20,9 @@ class NeoTemporalPilot{
   constructor({hash,agentId="neo",maxEventsPerBranch=128,maxPayloadBytes=8192}={}){
     if(agentId!=="neo")throw new Error("pilot-agent-must-be-neo");
     if(typeof hash!=="function")throw new Error("trusted-hash-function-required");
+    if(!Number.isSafeInteger(maxEventsPerBranch)||maxEventsPerBranch<1||!Number.isSafeInteger(maxPayloadBytes)||maxPayloadBytes<1)throw new Error("invalid-pilot-capacity");
     this.hash=hash;this.maxEventsPerBranch=maxEventsPerBranch;this.maxPayloadBytes=maxPayloadBytes;
-    this.branches=new Map([["main",{id:"main",origin:null,baseEvents:[],events:[],stages:{}}]]);
+    this.branches=new Map([["main",{id:"main",origin:null,baseEvents:[],events:[],stages:Object.create(null)}]]);
     this.idleTicks=0;
   }
   branch(id){const b=this.branches.get(id);if(!b)throw new Error("unknown-branch");return b;}
@@ -31,7 +32,7 @@ class NeoTemporalPilot{
     if(expectedSeq!==events.length)throw new Error("stale-expected-sequence");
     if(b.events.length>=this.maxEventsPerBranch)throw new Error("bounded-branch-capacity");
     const clean=canonical(payload);
-    if(JSON.stringify(clean).length>this.maxPayloadBytes)throw new Error("bounded-payload-capacity");
+    if(new TextEncoder().encode(JSON.stringify(clean)).byteLength>this.maxPayloadBytes)throw new Error("bounded-payload-capacity");
     const receipt={schema:"CGX-NEO-TEMPORAL-RECEIPT/0.1",agent_id:"neo",branch_id:b.id,seq:events.length,prev_hash:events.at(-1)?.receipt_hash||"GENESIS",kind,task_id:taskId,phase,payload:clean,epistemic};
     receipt.receipt_hash=sealHash(this.hash,receipt);b.events.push(receipt);
     return JSON.parse(JSON.stringify(receipt));
@@ -52,11 +53,12 @@ class NeoTemporalPilot{
     const parent=this.branch(from),parentEvents=this._history(parent);
     if(typeof branchId!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(branchId)||this.branches.has(branchId))throw new Error("invalid-or-existing-branch-id");
     if(!Number.isInteger(atSeq)||atSeq<0||atSeq>parentEvents.length)throw new Error("invalid-temporal-offset");
-    const baseEvents=parentEvents.slice(0,atSeq),stages={};
+    const baseEvents=parentEvents.slice(0,atSeq),stages=Object.create(null);
     for(const e of baseEvents){if(e.kind==="LIFECYCLE")stages[e.task_id]=["retrieve","interpret","document","receipt","close"].indexOf(e.phase);}
     const b={id:branchId,origin:{branch:from,at_seq:atSeq,ancestor_hash:baseEvents.at(-1)?.receipt_hash||"GENESIS"},baseEvents,events:[],stages};
+    const receipt=this._append(b,"FORK",null,null,b.origin,"simulated-branch-only",atSeq);
     this.branches.set(branchId,b);
-    return this._append(b,"FORK",null,null,b.origin,"simulated-branch-only",atSeq);
+    return receipt;
   }
   history(branchId="main"){return JSON.parse(JSON.stringify(this._history(this.branch(branchId))));}
   rehydrate(branchId="main"){const b=this.branch(branchId);return {branch:branchId,origin:JSON.parse(JSON.stringify(b.origin)),stages:JSON.parse(JSON.stringify(b.stages)),events:this.history(branchId)};}
