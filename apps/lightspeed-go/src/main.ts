@@ -1207,8 +1207,8 @@ const activateView = (view: string): void => {
   if (target === "filespace") {
     const frame = document.querySelector<HTMLIFrameElement>("#filespace-reader")!;
     if (!frame.srcdoc) {
-      void import("./filespaceReader").then(({ readerDocument }) => {
-        if (!frame.srcdoc) frame.srcdoc = readerDocument();
+      void import("./filespaceReader").then(({ readerDocument, localCarrierExpectation }) => {
+        if (!frame.srcdoc) frame.srcdoc = readerDocument(localCarrierExpectation(window.location.search, window.location.hostname));
       }).catch(() => {
         document.querySelector("#filespace-load")!.textContent = "The FileSpace reader could not load. Reopen this view to retry.";
       });

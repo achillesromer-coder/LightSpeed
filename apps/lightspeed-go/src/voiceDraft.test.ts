@@ -78,3 +78,17 @@ describe("shared URL entry context", () => {
     }
   });
 });
+
+
+describe("loopback FileSpace entry expectation", () => {
+  it("accepts only bounded exact hash and size on loopback", async () => {
+    const {localCarrierExpectation} = await import("./filespaceReader");
+    const hash = "a".repeat(64);
+    const query = "?cgx_sha256="+hash+"&cgx_bytes=7364308";
+    expect(localCarrierExpectation(query,"127.0.0.1")).toEqual({sha256:hash,bytes:7364308});
+    expect(localCarrierExpectation(query,"example.com")).toBeNull();
+    expect(localCarrierExpectation(query+"&cgx_bytes=10","localhost")).toBeNull();
+    expect(localCarrierExpectation("?cgx_sha256="+hash+"&cgx_bytes=0","localhost")).toBeNull();
+    expect(localCarrierExpectation("?cgx_sha256="+hash+"&cgx_bytes=99999999","localhost")).toBeNull();
+  });
+});

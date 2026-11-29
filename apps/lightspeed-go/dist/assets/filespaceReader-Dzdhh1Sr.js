@@ -1,4 +1,4 @@
-function e(){let e=new DOMParser().parseFromString(`<!doctype html>
+function e(e,t){if(![`127.0.0.1`,`localhost`,`[::1]`].includes(t))return null;let n=new URLSearchParams(e),r=n.getAll(`cgx_sha256`),i=n.getAll(`cgx_bytes`);if(r.length!==1||i.length!==1||!/^[a-f0-9]{64}$/.test(r[0])||!/^[1-9][0-9]{0,7}$/.test(i[0]))return null;let a=Number(i[0]);return a>16777216?null:{sha256:r[0],bytes:a}}function t(e=null){let t=new DOMParser().parseFromString(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FileSpace tutorial · UniSpace</title><link rel="stylesheet" href="unispace.css"></head>
 <body class="filespace"><header><a class="brand" href="index.html">UniSpace</a><nav><a href="#open">Open FileSpace</a></nav></header>
 <main><section id="open"><p class="edition">FileSpace / S91</p><h1>Open FileSpace</h1>
@@ -22,36 +22,36 @@ function e(){let e=new DOMParser().parseFromString(`<!doctype html>
 <p id="action" role="status"></p><pre id="excerpt" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto"></pre></section>
 <footer><p>The reader needs a browser with local file selection, SHA-256 and raw DEFLATE support. Series exports are limited to 64 files and 512 KiB of source bytes. Narrow the filter for larger sets.</p><a href="index.html">Product overview</a></footer>
 </main><script src="filespace.js"><\/script></body></html>
-`,`text/html`);e.querySelector(`header`)?.remove(),e.querySelector(`footer a`)?.remove(),e.querySelector(`link[rel=stylesheet]`)?.remove();let t=e.createElement(`style`);t.textContent=`:root{color-scheme:light;--ink:#172b2c;--accent:#126b61;--line:#cdd6d1;font:16px/1.5 'Segoe UI',Arial,sans-serif;color:var(--ink);background:#fafaf7}
+`,`text/html`);t.querySelector(`header`)?.remove(),t.querySelector(`footer a`)?.remove(),t.querySelector(`link[rel=stylesheet]`)?.remove();let n=t.createElement(`style`);n.textContent=`:root{color-scheme:light;--ink:#172b2c;--accent:#126b61;--line:#cdd6d1;font:16px/1.5 'Segoe UI',Arial,sans-serif;color:var(--ink);background:#fafaf7}
 *{box-sizing:border-box}body{margin:0}main,header{max-width:1440px;margin:auto;padding-inline:clamp(22px,6vw,100px)}a{color:inherit;text-underline-offset:4px}header,nav,figcaption,footer{display:flex;align-items:center;justify-content:space-between;gap:22px}header{min-height:78px;border-bottom:1px solid var(--line)}.brand{font-size:24px;font-weight:650;letter-spacing:-1.5px;text-decoration:none;display:flex;align-items:center;gap:9px}.mark{font-size:40px;color:var(--accent)}nav a{font-size:.9rem;text-decoration:none}nav a:hover,footer a:hover{text-decoration:underline}.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3vw;padding-block:clamp(40px,7vw,96px);border-bottom:1px solid var(--line)}.edition,.meta,figcaption,.sets small,.check small,#selection{font:12px/1.5 Consolas,monospace}.edition{color:var(--accent);letter-spacing:.08em}.intro h1{font-size:clamp(66px,8vw,116px);letter-spacing:-.085em;line-height:1;margin:20px 0 12px;font-weight:580}.intro h1 span{color:var(--accent)}.lede{font:italic clamp(26px,2.8vw,43px)/1.2 Georgia,serif;margin:12px 0 22px}.description,.section-lede{max-width:52ch;color:#4c6060}.button{display:inline-flex;align-items:center;gap:1.3em;background:var(--ink);color:white;text-decoration:none;border-radius:4px;padding:14px 20px;margin-top:14px;font-weight:600}.button:hover{background:var(--accent)}.meta{color:#4c6060}figure{min-width:0;margin:0}canvas{display:block;width:100%;aspect-ratio:1.3}figcaption{border-top:1px solid var(--line);padding-top:9px}.sets{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);margin:30px 0 12px}.sets button{appearance:none;background:transparent;color:inherit;text-align:left;font:inherit;border:0;border-right:1px solid var(--line);padding:24px 18px;cursor:pointer}.sets button:last-child{border:0}.sets button:hover,.sets button[aria-pressed=true]{background:#e8f2ed}.sets strong,.sets span,.sets small,.check code,.check small{display:block}.sets small,.check small{color:var(--accent)}.sets strong{font-size:1.23rem;margin:10px 0}.sets span{font-size:.94rem;color:#405756}h2{font:normal clamp(34px,4vw,60px)/1.1 Georgia,serif;letter-spacing:-.05em;margin:12px 0}#sets,#verify{padding-block:48px}#verify{display:grid;grid-template-columns:1fr 1fr;gap:5vw;border-top:1px solid var(--line)}.check{background:white;padding:24px;border:1px solid var(--line)}.check label{display:block;font-weight:650;margin-bottom:12px}input{max-width:100%}.check code{overflow-wrap:anywhere;font-size:.82rem;margin-top:5px}footer{align-items:start;border-top:1px solid var(--line);padding-block:28px;font-size:.82rem}footer p{max-width:57ch;margin:4px 0}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #03756b;outline-offset:4px}
 @media(max-width:820px){.hero,#verify{grid-template-columns:1fr}.sets{grid-template-columns:1fr 1fr}.hero figure{max-width:520px;width:100%;justify-self:center}.sets button{border:1px solid var(--line)}footer{flex-wrap:wrap}}
 @media(max-width:480px){.sets{grid-template-columns:1fr}header{min-height:64px}nav{gap:14px}#sets,#verify{padding-block:32px}}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:22px;margin:32px 0}.gallery img{width:100%;height:auto;display:block}.gallery small{overflow-wrap:anywhere}#open,#workspace{padding-block:32px}#workspace button{padding:10px;cursor:pointer}#workspace pre{background:#eef2ee;padding:14px}
-
-.filespace main {max-width: 76rem; padding-block: 1.5rem}
-.filespace #open, .filespace #workspace {
-  background: white; border: 1px solid var(--line); border-radius: 14px;
-  padding: clamp(1rem, 3vw, 2.25rem); margin-bottom: 1.25rem;
-  box-shadow: 0 3px 12px rgb(23 43 44 / 5%);
-}
-.filespace h1 {margin: .25em 0; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.12}
-.filespace details {margin-block: .5rem 1rem}
-.filespace summary {width: fit-content; cursor: pointer; min-height: 44px; padding-block: .6rem; color: var(--accent); font-weight: 600}
-.filespace :is(button, input, select) {font: inherit; max-width: 100%; min-height: 44px}
-.filespace :is(button, select, input[type=search], input[type=text], #trits) {
-  border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); padding: .55rem .8rem;
-}
-.filespace input::file-selector-button {padding: .65rem .9rem; margin-right: .65rem; border-radius: 8px; background: var(--ink); border: 0; color: white; cursor: pointer}
-.filespace #preview {background: var(--accent); color: white}
-.filespace #quadrants {display: flex; flex-wrap: wrap; gap: .4rem; border: 0}
-.filespace #quadrants [aria-pressed=true] {background: var(--ink); color: white}
-.filespace :focus-visible {outline: 3px solid var(--accent); outline-offset: 3px}
-.filespace button:disabled {opacity: .55; cursor: default}
-.filespace :is(#coordinate, #identity) {overflow-wrap: anywhere}
-@media (prefers-reduced-motion: no-preference) {
-  .filespace button {transition: background-color 120ms ease, border-color 120ms ease}
-}
-`,e.head.append(t);let n=e.createElement(`meta`);n.httpEquiv=`Content-Security-Policy`,n.content=`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'`,e.head.prepend(n),/^[0-9a-f]{64}$/.test(``),e.querySelector(`script[src]`)?.remove();let r=e.createElement(`script`);return r.textContent=`'use strict';
+\r
+.filespace main {max-width: 76rem; padding-block: 1.5rem}\r
+.filespace #open, .filespace #workspace {\r
+  background: white; border: 1px solid var(--line); border-radius: 14px;\r
+  padding: clamp(1rem, 3vw, 2.25rem); margin-bottom: 1.25rem;\r
+  box-shadow: 0 3px 12px rgb(23 43 44 / 5%);\r
+}\r
+.filespace h1 {margin: .25em 0; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.12}\r
+.filespace details {margin-block: .5rem 1rem}\r
+.filespace summary {width: fit-content; cursor: pointer; min-height: 44px; padding-block: .6rem; color: var(--accent); font-weight: 600}\r
+.filespace :is(button, input, select) {font: inherit; max-width: 100%; min-height: 44px}\r
+.filespace :is(button, select, input[type=search], input[type=text], #trits) {\r
+  border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); padding: .55rem .8rem;\r
+}\r
+.filespace input::file-selector-button {padding: .65rem .9rem; margin-right: .65rem; border-radius: 8px; background: var(--ink); border: 0; color: white; cursor: pointer}\r
+.filespace #preview {background: var(--accent); color: white}\r
+.filespace #quadrants {display: flex; flex-wrap: wrap; gap: .4rem; border: 0}\r
+.filespace #quadrants [aria-pressed=true] {background: var(--ink); color: white}\r
+.filespace :focus-visible {outline: 3px solid var(--accent); outline-offset: 3px}\r
+.filespace button:disabled {opacity: .55; cursor: default}\r
+.filespace :is(#coordinate, #identity) {overflow-wrap: anywhere}\r
+@media (prefers-reduced-motion: no-preference) {\r
+  .filespace button {transition: background-color 120ms ease, border-color 120ms ease}\r
+}\r
+`,t.head.append(n);let r=t.createElement(`meta`);if(r.httpEquiv=`Content-Security-Policy`,r.content=`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'`,t.head.prepend(r),/^[0-9a-f]{64}$/.test(``),e&&/^[0-9a-f]{64}$/.test(e.sha256)&&Number.isSafeInteger(e.bytes)&&e.bytes>0&&e.bytes<=16777216){let n=t.querySelector(`main`);n.dataset.localCarrierSha=e.sha256,n.dataset.localCarrierSize=String(e.bytes)}t.querySelector(`script[src]`)?.remove();let i=t.createElement(`script`);return i.textContent=`'use strict';
 const expected = '1138da5af4e1c66eb60120dd050e2037fc8d7799a9ccebb01ad48089b234785f';
 const ui = id => document.getElementById(id);
 const text = new TextDecoder();
@@ -192,6 +192,9 @@ ui('carrier').onchange = async () => {
     const library = document.querySelector('main').dataset;
     const allowed = [{size:3609020, hash:expected, name:'S91 product'}];
     if(library.librarySha)allowed.push({size:Number(library.librarySize),hash:library.librarySha,name:'review library'});
+    if (/^[a-f0-9]{64}$/.test(library.localCarrierSha || '') && Number.isSafeInteger(Number(library.localCarrierSize)) &&
+        Number(library.localCarrierSize)>0 && Number(library.localCarrierSize)<=16*1024*1024)
+      allowed.push({size:Number(library.localCarrierSize),hash:library.localCarrierSha,name:'local expected carrier (byte identity only)'});
     if (!allowed.some(a=>a.size===file.size)) throw Error('Size differs from the carriers supported by this edition.');
     ui('handshake').textContent = 'Verifying carrier…';
     const raw = await file.arrayBuffer();
@@ -267,4 +270,4 @@ for(const op of ['preview','export','series']) ui(op).onclick=async()=>{
     if(op!=='preview')ui('action').textContent='Verified export prepared.';
   }catch(e){if(state===session)ui('action').textContent=e.message;}
 };
-`,e.body.append(r),`<!doctype html>`+e.documentElement.outerHTML}export{e as readerDocument};
+`,t.body.append(i),`<!doctype html>`+t.documentElement.outerHTML}export{e as localCarrierExpectation,t as readerDocument};

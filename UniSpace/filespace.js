@@ -139,6 +139,9 @@ ui('carrier').onchange = async () => {
     const library = document.querySelector('main').dataset;
     const allowed = [{size:3609020, hash:expected, name:'S91 product'}];
     if(library.librarySha)allowed.push({size:Number(library.librarySize),hash:library.librarySha,name:'review library'});
+    if (/^[a-f0-9]{64}$/.test(library.localCarrierSha || '') && Number.isSafeInteger(Number(library.localCarrierSize)) &&
+        Number(library.localCarrierSize)>0 && Number(library.localCarrierSize)<=16*1024*1024)
+      allowed.push({size:Number(library.localCarrierSize),hash:library.localCarrierSha,name:'local expected carrier (byte identity only)'});
     if (!allowed.some(a=>a.size===file.size)) throw Error('Size differs from the carriers supported by this edition.');
     ui('handshake').textContent = 'Verifying carrier…';
     const raw = await file.arrayBuffer();
