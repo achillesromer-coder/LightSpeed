@@ -322,6 +322,13 @@ def build_context_envelope(
     recovery = current_recovery(domains)
     intent = Intent.from_mapping(intent_payload)
     decision = decide_minimum_sufficient_work(intent, evidence)
+    equivalence = None
+    if "external_capability" in intent_payload:
+        from lightspeed_runtime.cgx_capability_registry import resolve_external_capability
+        external = intent_payload["external_capability"]
+        if not isinstance(external, dict) or set(external) != {"surface", "label"}:
+            raise CGXInterfaceError("external capability requires surface and label")
+        equivalence = resolve_external_capability(external["surface"], external["label"])
 
     principal = selector.get("agent") or selector.get("principal_agent")
     if selector.get("kind") == "system" and selector.get("system") == "Cognigrex.cgx":
@@ -364,6 +371,7 @@ def build_context_envelope(
             "target_surfaces": target_surfaces,
             "skills": ["cgx-handshake", "cgx-minimum-sufficient-work"],
             "capabilities": [],
+            **({"external_capability_equivalence": equivalence} if equivalence is not None else {}),
             "required_gates": ["current-recovery-verifier", "resolved-execution-lease"],
         },
     }

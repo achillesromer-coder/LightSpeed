@@ -53,6 +53,20 @@ def validate_capability_routes(payload: dict[str, Any]) -> None:
     routes = payload.get("routes")
     if not isinstance(routes, dict) or not routes:
         raise CapabilityRegistryError("capability routes are missing")
+    crosswalk = payload.get("external_capability_equivalence", [])
+    if not isinstance(crosswalk, list) or len(crosswalk) > 256:
+        raise CapabilityRegistryError("invalid external equivalence registry")
+    seen = set()
+    for row in crosswalk:
+        if (not isinstance(row, dict) or set(row) != {"surface", "label", "route", "relationship", "limitation"}
+                or any(not isinstance(v, str) or not v.strip() or len(v) > 512 for v in row.values())
+                or row["route"] not in routes
+                or row["relationship"] not in {"exact_equivalent", "partial_overlap", "adapter_required", "unsupported"}):
+            raise CapabilityRegistryError("invalid external equivalence entry")
+        identity = tuple(" ".join(unicodedata.normalize("NFKC", row[k]).casefold().split()) for k in ("surface", "label"))
+        if identity in seen:
+            raise CapabilityRegistryError("ambiguous external equivalence entry")
+        seen.add(identity)
     valid_states = {"available", "workflow", "gated", "assisted", "registered_unwrapped", "missing"}
     for route_id, record in routes.items():
         if not isinstance(route_id, str) or not route_id:
@@ -65,6 +79,32 @@ def validate_capability_routes(payload: dict[str, Any]) -> None:
             raise CapabilityRegistryError(f"runtime route missing handler: {route_id}")
         if record.get("state") == "missing" and record.get("handler"):
             raise CapabilityRegistryError(f"missing route cannot have handler: {route_id}")
+
+
+def resolve_external_capability(surface: str, label: str, *, routes: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Resolve external vocabulary to a review route, never a provider grant."""
+    registry = load_capability_routes() if routes is None else routes
+    validate_capability_routes(registry)
+    def key(value: str) -> str:
+        if not isinstance(value, str) or not 0 < len(value.strip()) <= 128:
+            raise CapabilityRegistryError("invalid external capability label")
+        return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+    requested = (key(surface), key(label))
+    matches = [row for row in registry.get("external_capability_equivalence", [])
+               if (key(row["surface"]), key(row["label"])) == requested]
+    result = {"surface": surface, "label": label, "route_id": None,
+              "relationship": "unknown", "status": "REVIEW_REQUIRED",
+              "execution_authorized": False, "authority_transfer": False,
+              "provider_available": None, "canonical_mutation": False}
+    if len(matches) != 1:
+        return result
+    row = matches[0]
+    route = registry["routes"][row["route"]]
+    result.update(route_id=row["route"], relationship=row["relationship"],
+                  limitation=row["limitation"], route_state=route["state"])
+    if row["relationship"] == "exact_equivalent" and route.get("ro") is True and route["state"] == "available":
+        result["status"] = "READ_ONLY_INTENT_RESOLVED"
+    return result
 
 
 def validate_selector_shortcalls(

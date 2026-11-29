@@ -272,3 +272,42 @@ def test_hydration_builds_one_snapshot(monkeypatch):
         expected_composition_sha256=c["composition_sha256"],selected_skills=keys,
         scope_revision="fixture",max_bytes=100000,authorise=lambda *a:True)
     assert set(raw)==set(keys) and calls==["Achilles"]
+
+
+def test_external_capability_equivalence_preserves_authority():
+    from lightspeed_runtime.cgx_capability_registry import resolve_external_capability
+    result = resolve_external_capability("WINDOWS", " Previous   Versions ")
+    assert result["route_id"] == "receipts.list"
+    assert result["relationship"] == "partial_overlap"
+    assert result["status"] == "REVIEW_REQUIRED"
+    assert not result["execution_authorized"] and not result["authority_transfer"]
+    assert result["provider_available"] is None
+    assert resolve_external_capability("cgx", "Object inspector")["status"] == "READ_ONLY_INTENT_RESOLVED"
+    assert resolve_external_capability("windows", "Open With")["status"] == "REVIEW_REQUIRED"
+    assert resolve_external_capability("unknown", "admin")["route_id"] is None
+
+
+def test_external_capability_duplicate_and_unknown_route_fail_closed():
+    import copy
+    import pytest
+    from lightspeed_runtime.cgx_capability_registry import validate_capability_routes
+    registry = load_capability_routes()
+    for mutation in ("duplicate", "unknown"):
+        changed = copy.deepcopy(registry)
+        rows = changed["external_capability_equivalence"]
+        if mutation == "duplicate":
+            rows.append(dict(rows[0], label=" PREVIOUS VERSIONS "))
+        else:
+            rows[0]["route"] = "not.registered"
+        with pytest.raises(CapabilityRegistryError):
+            validate_capability_routes(changed)
+
+
+def test_external_capability_handshake_projects_without_dispatch():
+    from lightspeed_runtime.cgx_plugin_control import build_context_envelope
+    envelope = build_context_envelope("Achilles", {"operation":"review","subject":"object history",
+        "external_capability":{"surface":"windows","label":"Previous Versions"}})
+    execution = envelope["execution"]
+    assert execution["capabilities"] == []
+    assert execution["external_capability_equivalence"]["route_id"] == "receipts.list"
+    assert execution["external_capability_equivalence"]["execution_authorized"] is False
