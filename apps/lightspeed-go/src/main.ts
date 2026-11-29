@@ -3,6 +3,7 @@ import "./mobile.css";
 import "./projectFiles.css";
 import "./resultReceipts.css";
 import "./ownerAuth.css";
+import { bindVoiceDraft, type DraftSpeechConstructor } from "./voiceDraft";
 import {
   createCommandEnvelope,
   changeDesktopOwnerPassword,
@@ -119,6 +120,10 @@ app.innerHTML = `
           </div>
           <form id="command-form">
             <label class="field field-wide"><span>Command</span><textarea id="instruction" rows="7" placeholder="Example: Reconcile a project, run bounded checks, write its receipt to Drive and return it here for approval." required></textarea></label>
+            <div class="actions">
+              <button id="voice-draft" type="button">Dictate draft</button>
+              <small id="voice-draft-status" role="status" aria-live="polite">Optional browser speech recognition may use your browser provider's speech service. It only edits the command draft; nothing is submitted automatically.</small>
+            </div>
             <div class="form-grid">
               <label class="field"><span>Route</span><select id="target-floor">${FLOORS.map((floor) => `<option value="${floor}">${floor}</option>`).join("")}</select></label>
               <label class="field"><span>Priority</span><select id="priority"><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option><option value="low">Low</option></select></label>
@@ -500,6 +505,11 @@ const renderRoute = (): void => {
   routePreview.innerHTML = `<strong>Achilles route:</strong> ${routed} is primary. Neo coordinates and proof returns to this gate.${gate ? ` <small>Authority: ${escapeHtml(gate)}</small>` : " <small>Waiting for the Desktop authority contract.</small>"}`;
 };
 instruction.addEventListener("input", renderRoute);
+const speechWindow = window as unknown as { SpeechRecognition?: DraftSpeechConstructor; webkitSpeechRecognition?: DraftSpeechConstructor };
+const disposeVoiceDraft = bindVoiceDraft(instruction, byId<HTMLButtonElement>("voice-draft"),
+  byId<HTMLElement>("voice-draft-status"), speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition,
+  window.isSecureContext, navigator.language || "en-AU");
+window.addEventListener("pagehide", disposeVoiceDraft, {once: true});
 renderRoute();
 
 const buildCommand = (): CommandEnvelope => createCommandEnvelope({

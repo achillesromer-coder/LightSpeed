@@ -1,0 +1,59 @@
+/** Voice is a draft input, never a command or authority channel. */
+export interface DraftSpeech {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: {results: ArrayLike<{isFinal: boolean; 0: {transcript: string}}>}) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  abort(): void;
+}
+export type DraftSpeechConstructor = new () => DraftSpeech;
+export const MAX_VOICE_DRAFT = 4000;
+export function appendVoiceDraft(original: string, transcript: string): string {
+  const spoken = transcript.trim();
+  if (!spoken || original.length >= MAX_VOICE_DRAFT) return original;
+  const join = original && !/\s$/.test(original) ? " " : "";
+  return (original + join + spoken).slice(0, MAX_VOICE_DRAFT);
+}
+export function bindVoiceDraft(input: HTMLTextAreaElement, button: HTMLButtonElement, status: HTMLElement,
+  speech: DraftSpeechConstructor | undefined, secure: boolean, locale = "en-AU"): () => void {
+  let active: DraftSpeech | null = null;
+  if (!secure || !speech) {
+    button.hidden = true;
+    status.textContent = "Use your Android keyboard microphone to dictate a draft. Review before sending.";
+    return () => {};
+  }
+  const stop = () => { const current = active; active = null; if (current) { try { current.abort(); } catch {} }
+    button.textContent = "Dictate draft"; };
+  const click = () => {
+    if (active) { stop(); status.textContent = "Dictation stopped. Nothing was sent."; return; }
+    const initial = input.value;
+    let rec: DraftSpeech;
+    try { rec = new speech(); } catch { status.textContent = "Dictation unavailable. Use keyboard dictation."; return; }
+    active = rec;
+    rec.lang = locale; rec.continuous = false; rec.interimResults = false;
+    let settled = false;
+    const finish = (message: string) => {
+      if (active !== rec) return;
+      active = null; button.textContent = "Dictate draft"; status.textContent = message;
+    };
+    rec.onresult = event => {
+      if (active !== rec || settled) return;
+      const words = Array.from(event.results).filter(r => r.isFinal).map(r => r[0].transcript).join(" ");
+      if (!words.trim()) return;
+      settled = true;
+      if (input.value !== initial) { finish("Draft changed during dictation; speech was not inserted."); return; }
+      input.value = appendVoiceDraft(initial, words);
+      input.dispatchEvent(new Event("input", {bubbles: true}));
+      finish("Voice added to draft. Check it before pressing Send to Desktop.");
+    };
+    rec.onerror = () => finish("Microphone or speech service unavailable. Nothing was sent.");
+    rec.onend = () => finish("Dictation ended. Nothing was sent.");
+    button.textContent = "Stop dictation"; status.textContent = "Listening for a draft; nothing is submitted.";
+    try { rec.start(); } catch { finish("Dictation unavailable. Nothing was sent."); }
+  };
+  button.addEventListener("click", click);
+  return () => { stop(); button.removeEventListener("click", click); };
+}

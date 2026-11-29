@@ -1,0 +1,28 @@
+import { describe, it, expect } from "vitest";
+import { appendVoiceDraft, bindVoiceDraft, type DraftSpeech } from "./voiceDraft";
+class FakeSpeech implements DraftSpeech {
+  static last: FakeSpeech;
+  lang=""; continuous=false; interimResults=false;
+  onresult: DraftSpeech["onresult"]=null;
+  onerror: DraftSpeech["onerror"]=null;
+  onend: DraftSpeech["onend"]=null;
+  aborted=false;
+  constructor(){ FakeSpeech.last=this; }
+  start(){}
+  abort(){this.aborted=true;}
+}
+function fixture(secure=true){
+  let clicks: (()=>void) | undefined;
+  let events=0;
+  const input={value:"Existing",dispatchEvent:()=>{events++;return true;}};
+  const button={hidden:false,textContent:"Dictate draft",addEventListener:(_name:string,f:()=>void)=>{clicks=f;},removeEventListener:()=>{clicks=undefined;}};
+  const status={textContent:""};
+  const dispose=bindVoiceDraft(input as unknown as HTMLTextAreaElement,button as unknown as HTMLButtonElement,status as unknown as HTMLElement,FakeSpeech,secure);
+  return {input,button,status,dispose,click:()=>clicks?.(),events:()=>events};
+}
+describe("voice draft",()=>{
+  it("preserves text and bounds length",()=>{expect(appendVoiceDraft("Existing"," words ")).toBe("Existing words");expect(appendVoiceDraft("x".repeat(3999),"more").length).toBe(4000);});
+  it("edits draft only on final speech",()=>{const f=fixture();f.click();const r=FakeSpeech.last;r.onresult?.({results:[{isFinal:false,0:{transcript:"interim"}}]});expect(f.input.value).toBe("Existing");r.onresult?.({results:[{isFinal:true,0:{transcript:"spoken"}}]});expect(f.input.value).toBe("Existing spoken");expect(f.events()).toBe(1);expect(f.status.textContent).toContain("before pressing Send");});
+  it("does not overwrite edits or accept stale events",()=>{const f=fixture();f.click();const r=FakeSpeech.last;f.input.value="Manual edit";r.onresult?.({results:[{isFinal:true,0:{transcript:"spoken"}}]});expect(f.input.value).toBe("Manual edit");expect(f.events()).toBe(0);f.click();const second=FakeSpeech.last;f.click();expect(second.aborted).toBe(true);second.onresult?.({results:[{isFinal:true,0:{transcript:"late"}}]});expect(f.input.value).toBe("Manual edit");});
+  it("falls back when insecure",()=>{const f=fixture(false);expect(f.button.hidden).toBe(true);expect(f.status.textContent).toContain("keyboard microphone");});
+});
