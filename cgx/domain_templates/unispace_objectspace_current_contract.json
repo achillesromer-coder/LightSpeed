@@ -957,6 +957,274 @@
         "no cross-context public person index",
         "unknown jurisdiction and stale rule hold affected action"
       ],
+      "globalBaseline": {
+        "status": "SOURCE_REVIEW_ONLY_NOT_RUNTIME_ENFORCEMENT",
+        "baselinePolicy": "GLOBAL_DISCOVERY_AU_FIRST_AUTHORISED_HYDRATION",
+        "ownerActivation": {
+          "authenticatedProfileRequired": true,
+          "noImpersonation": true,
+          "initialOperationalRegion": "AU",
+          "regionPreferenceNotResidenceEvidence": true,
+          "privateProfileAndCorporateSourcesScopedSeparately": true,
+          "prioritiseExistingOwnerProjectReferences": true,
+          "autoExpandOnlyWithinExistingRightsAndLeases": true,
+          "publicBaselineSharedPrivateContextNeverSharedByDefault": true,
+          "unresolvedNamedFacet": {
+            "literal": "Psy",
+            "state": "FRONTIER_UNRESOLVED_NAME",
+            "noGuessedAlias": true,
+            "noActivationUntilResolved": true
+          }
+        },
+        "geographicResolution": {
+          "globalClassification": "UN M49",
+          "statisticalClassificationNotLegalSovereignty": true,
+          "auClassification": "ASGS Edition 4 July 2026–June 2031",
+          "auRegions": [
+            "NSW",
+            "VIC",
+            "QLD",
+            "WA",
+            "SA",
+            "TAS",
+            "NT",
+            "ACT",
+            "OTHER_TERRITORIES"
+          ],
+          "territoryLegalScopeResolvedSeparately": true,
+          "regionalDependenciesNotGeographicallyExcluded": true,
+          "multilingualAndLocalAuthorityRequired": true,
+          "noPreciseLocationRequired": true
+        },
+        "coverage": {
+          "unit": [
+            "jurisdiction",
+            "domain",
+            "publisher",
+            "source",
+            "epoch",
+            "rights",
+            "hydration"
+          ],
+          "states": [
+            "UNRESOLVED",
+            "DISCOVERED",
+            "SOURCE_QUALIFIED",
+            "PARTIAL_HYDRATION",
+            "COMPLETE_AUTHORISED_OBJECT",
+            "STALE",
+            "RESTRICTED",
+            "UNAVAILABLE"
+          ],
+          "missingNotZero": true,
+          "noUserNotNoExistence": true,
+          "globalBaselineNotCompleteWeb": true,
+          "neverInferMissingRegionsFromUsage": true,
+          "prioritiseUnderrepresentedRegionsAndLanguages": true,
+          "regionEnrichmentDoesNotRequireLocalUser": true,
+          "regionalParticipantEnrichmentConsentRequired": true
+        },
+        "sources": [
+          {
+            "id": "UN-M49",
+            "uri": "https://unstats.un.org/unsd/methodology/m49/overview/",
+            "scope": "GLOBAL",
+            "kind": "statistical geography",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-ASGS",
+            "uri": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-4-july-2026-june-2031",
+            "scope": "AU",
+            "kind": "statistical geography",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-NSW",
+            "uri": "https://data.nsw.gov.au/",
+            "scope": "NSW",
+            "kind": "government catalogue",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-VIC",
+            "uri": "https://www.data.vic.gov.au/",
+            "scope": "VIC",
+            "kind": "government catalogue",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-WA",
+            "uri": "https://catalogue.data.wa.gov.au/en/",
+            "scope": "WA",
+            "kind": "government catalogue",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-SA",
+            "uri": "https://data.sa.gov.au/",
+            "scope": "SA",
+            "kind": "government catalogue candidate",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-TAS",
+            "uri": "https://listdata.thelist.tas.gov.au/opendata/",
+            "scope": "TAS",
+            "kind": "spatial catalogue",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-NT",
+            "uri": "https://data.nt.gov.au/",
+            "scope": "NT",
+            "kind": "government catalogue",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-ACT",
+            "uri": "https://www.data.act.gov.au/",
+            "scope": "ACT",
+            "kind": "government catalogue",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-DFAT",
+            "uri": "https://www.dfat.gov.au/trade/trade-and-investment-data-information-and-publications/trade-foreign-investment-statistics",
+            "scope": "AU_GLOBAL",
+            "kind": "trade and investment",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AU-ASIC-OPEN",
+            "uri": "https://www.asic.gov.au/online-services/search-asic-registers/datagovau",
+            "scope": "AU",
+            "kind": "corporate metadata",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "GLEIF",
+            "uri": "https://www.gleif.org/en/lei-data/access-and-use-lei-data",
+            "scope": "GLOBAL",
+            "kind": "legal entity reference",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "COMMON-CRAWL",
+            "uri": "https://commoncrawl.org/get-started",
+            "scope": "GLOBAL",
+            "kind": "web archive discovery",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "COMMON-CRAWL-2026-47",
+            "uri": "https://www.commoncrawl.org/blog/november-2026-crawl-archive-now-available",
+            "scope": "GLOBAL",
+            "kind": "dated web archive manifest",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "COMMON-CRAWL-TERMS",
+            "uri": "https://commoncrawl.org/terms-of-use",
+            "scope": "GLOBAL",
+            "kind": "rights terms",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "WIKIDATA-ACCESS",
+            "uri": "https://www.wikidata.org/wiki/Wikidata:Data_access/en",
+            "scope": "GLOBAL",
+            "kind": "structured knowledge",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "WIKIDATA-LICENCE",
+            "uri": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+            "scope": "GLOBAL",
+            "kind": "rights terms",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          },
+          {
+            "id": "AIATSIS-ETHICS",
+            "uri": "https://aiatsis.gov.au/research/ethical-research/research-ethics-framework",
+            "scope": "AU",
+            "kind": "Indigenous research governance",
+            "state": "DISCOVERY_REFERENCE_ONLY"
+          }
+        ],
+        "snapshot": {
+          "baselineReference": "CC-MAIN-2026-47",
+          "observedDate": "2026-11-29",
+          "mode": "INDEX_AND_BOUNDED_RIGHTS_QUALIFIED_HYDRATION",
+          "noWholeWebDownload": true,
+          "noUniversalCopyrightLicense": true,
+          "noTrainingBySnapshot": true,
+          "retainCaptureTimestampAndCurrentSourceDistinction": true,
+          "untrustedWebContentInert": true,
+          "sourceIndexNotTruth": true,
+          "sourceTermsPrivacyAndRobotsRequired": true,
+          "noPersonHarvest": true,
+          "noRawSnapshotPublicRedistributionByDefault": true,
+          "existingCarrierSnapshotsResolveBeforeNewCopy": true,
+          "privateSnapshotsNotPublicSources": true
+        },
+        "corporateCorrelation": {
+          "namespaceQualifiedIds": [
+            "ABN",
+            "ACN",
+            "LEI",
+            "issuer-local-registration-id"
+          ],
+          "nameMatchNotEquivalence": true,
+          "LEINotUniversalRegistry": true,
+          "typedEdges": [
+            "registered_in",
+            "operates_in",
+            "reports_parent",
+            "reports_child",
+            "trades_with_aggregate",
+            "licensed_in",
+            "regulated_by",
+            "research_collaborates_with"
+          ],
+          "reportedParentNotUltimateBeneficialOwner": true,
+          "sourceEpochAndJurisdictionRequired": true,
+          "unknownOwnershipNotInferred": true,
+          "publicInstitutionalNotPersonalProfiling": true
+        },
+        "crossDomainPriorities": [
+          "Romer engineering and enterprise",
+          "Eco ecology and bioregions",
+          "EMASSC research standards and IP",
+          "LightSpeed compute and provider networks",
+          "SocialSpace participation and collectives",
+          "CCC existing capabilities",
+          "LOAD discovery and provenance",
+          "Australia legal and regulatory applicability",
+          "international trade, infrastructure, scientific and ecological dependencies"
+        ],
+        "growth": {
+          "trigger": [
+            "authorised profile context",
+            "qualified source update",
+            "explicit project dependency",
+            "coverage gap review",
+            "regional participant contribution"
+          ],
+          "dependencyFirst": true,
+          "sourceDedupePreservesOccurrenceRights": true,
+          "sharedPromotionRequiresIndependentSourceRightsPrivacyReview": true,
+          "privateActivityNotSharedTraining": true,
+          "existingFiveCoordinatorsOnly": true,
+          "resourceBudgetsAndNativeGatesUnchanged": true,
+          "refreshBySourceCadenceAndMateriality": true
+        },
+        "sourceBodiesIngested": false,
+        "ownerSessionActivated": false,
+        "nativeAdmission": false,
+        "productionMint": false,
+        "publicRelease": false
+      },
       "runtimeEnforcementVerified": false,
       "sourceBodiesIngested": false,
       "nativeAdmission": false
