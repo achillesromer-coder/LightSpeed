@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import io
 import json
 import struct
@@ -743,3 +745,89 @@ def test_specialist_gated_binary_formats_remain_reference_only(name):
     assert env["projections"][0]["kind"] == "metadata"
     assert env["native_preservation"]["round_trip_claim"] == "IDENTITY_REFERENCE_ONLY"
     assert "registered_specialist_capability_not_bound_in_generic_source_intake" in env["unresolved"]
+
+
+def _portable_source_series(entries=None):
+    entries = entries if entries is not None else [("a/one.txt", b"reference"), ("b/two.bin", b"reference")]
+    rows = [{"relative_path": path, "source_name": path.rsplit("/", 1)[-1],
+             "size_bytes": len(raw), "source_sha256": hashlib.sha256(raw).hexdigest(),
+             "source_mtime_ms": 1, "bytes_base64": base64.b64encode(raw).decode("ascii")}
+            for path, raw in entries]
+    return {"format": "unispace-local-source-series-v1", "parent": "Cognigrex.cgx",
+            "state": "R0_SOURCE_REVIEW_ONLY", "source_occurrences": rows,
+            "data_projection": {"kind": "exact_byte_series", "count": len(rows),
+                                "total_bytes": sum(r["size_bytes"] for r in rows)},
+            "semantic_projection": {"status": "UNREVIEWED", "candidates": []},
+            "rights": "UNREVIEWED_PRIVATE", "native_admitted": False,
+            "canonical_write": False, "source_deleted": False}
+
+
+def test_portable_source_series_exact_members_preserve_distinct_occurrences():
+    raw = json.dumps(_portable_source_series()).encode()
+    rows = source_intake.decode_unispace_source_series(raw)
+    assert [r[0]["relative_path"] for r in rows] == ["a/one.txt", "b/two.bin"]
+    assert [r[1] for r in rows] == [b"reference", b"reference"]
+    env = build_source_envelope(source_name="UniSpace-source-series.review.json", data=raw)
+    p = env["projections"][0]
+    assert env["adapter_id"] == "unispace-source-series-r0-v1"
+    assert p["count"] == 2 and p["unique_byte_hashes"] == 1
+    assert p["all_member_hashes_verified"] and not p["rights_verified"] and not p["acl_verified"]
+    assert not p["native_admitted"] and not p["canonical_mutation"] and not p["source_deleted"]
+    assert "bytes_base64" not in json.dumps(env)
+    assert env["unresolved"] == ["source_series_occurrence_rights_acl_and_semantic_review_required"]
+    assert env["lineage"]["canonical_mutation"] is False
+    assert env["sha256"] == hashlib.sha256(raw).hexdigest()
+
+
+def test_portable_source_series_has_own_bounded_review_not_generic_json_truncation():
+    raw = json.dumps(_portable_source_series([("first.bin", b"a" * 2**20), ("second.bin", b"b" * 2**20)])).encode()
+    assert len(raw) > 2**21
+    env = build_source_envelope(source_name="UniSpace-source-series.review.json", data=raw)
+    assert env["projections"][0]["total_bytes"] == 2**21
+    assert "source_projection_byte_limit_reached" not in env["unresolved"]
+
+
+@pytest.mark.parametrize("path", ["../x.txt", "/x.txt", "a//x.txt", "a\\x.txt", "CON.txt", "x.txt:stream", "a./x.txt"])
+def test_portable_source_series_unsafe_paths_denied(path):
+    raw = json.dumps(_portable_source_series([(path, b"x")])).encode()
+    with pytest.raises(SourceIntakeError):
+        source_intake.decode_unispace_source_series(raw)
+
+
+@pytest.mark.parametrize("entries", [[("A.txt", b"x"), ("a.txt", b"x")],
+                                      [("a", b"x"), ("a/child.txt", b"x")],
+                                      [("a.txt", b"")],
+                                      [(str(i)+".txt", b"x") for i in range(17)]])
+def test_portable_source_series_invalid_occurrences_denied(entries):
+    with pytest.raises(SourceIntakeError):
+        source_intake.decode_unispace_source_series(json.dumps(_portable_source_series(entries)).encode())
+
+
+@pytest.mark.parametrize("field,value", [("native_admitted", True), ("canonical_write", 0),
+                                        ("rights", "PUBLIC_SAFE"), ("source_deleted", True),
+                                        ("semantic_projection", {"status":"VERIFIED", "candidates":[]})])
+def test_portable_source_series_cannot_promote_review_authority(field, value):
+    v = _portable_source_series()
+    v[field] = value
+    raw = json.dumps(v).encode()
+    with pytest.raises(SourceIntakeError):
+        source_intake.decode_unispace_source_series(raw)
+    env = build_source_envelope(source_name="UniSpace-source-series.review.json", data=raw)
+    assert env["unresolved"] and env["warnings"]
+    assert "all_member_hashes_verified" not in env["projections"][0]
+
+
+def test_portable_source_series_hash_total_and_duplicate_json_key_denied():
+    for key, value in [("source_sha256", "0" * 64), ("bytes_base64", "!!!!!!!!!!!!"),
+                       ("size_bytes", True), ("source_name", "other.txt")]:
+        v = _portable_source_series()
+        v["source_occurrences"][0][key] = value
+        with pytest.raises(SourceIntakeError):
+            source_intake.decode_unispace_source_series(json.dumps(v).encode())
+    v = _portable_source_series()
+    v["data_projection"]["total_bytes"] += 1
+    with pytest.raises(SourceIntakeError):
+        source_intake.decode_unispace_source_series(json.dumps(v).encode())
+    raw = json.dumps(_portable_source_series()).encode().replace(b'"canonical_write": false', b'"canonical_write": true, "canonical_write": false')
+    with pytest.raises(SourceIntakeError):
+        source_intake.decode_unispace_source_series(raw)
