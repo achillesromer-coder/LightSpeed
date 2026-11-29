@@ -45,6 +45,7 @@ export function reviewLocalNeoBatch(value){
   required(m.guard.reason===undefined||m.guard.reason===null||boundedString(m.guard.reason,160),'NEO_GUARD_REASON');
   const guardStatus=m.guard.status;
   required(['EXACT_CANONICAL_REVIEW_PLAN','ABSTAIN_REVIEW_REQUIRED'].includes(guardStatus),'NEO_GUARD_STATUS');
+  let diagnosticRole=null;
   if(guardStatus==='EXACT_CANONICAL_REVIEW_PLAN'){
     const syntax=CANON.exec(m.input);
     required(syntax&&m.guard.intent===syntax[1]&&m.guard.role===syntax[2]
@@ -52,11 +53,30 @@ export function reviewLocalNeoBatch(value){
       &&m.guard.mode==='REVIEW_ONLY'&&m.three_analytic_facets.deliberative.trit===1,
       'NEO_CANONICAL_REVIEW_MISMATCH');
   }else{
-    required(m.three_analytic_facets.deliberative.trit===-1&&m.guard.intent===null&&m.guard.role===null,'NEO_ABSTENTION_NOT_PRESERVED');
+    // Older local Python producer omitted intent on abstention and used role for
+    // diagnostic evidence, not a bound operation. Recognise only that exact
+    // representation family; keep strict null-bound packets strict.
+    const g=m.guard;
+    const legacy=!Object.prototype.hasOwnProperty.call(g,'intent')
+      &&Object.prototype.hasOwnProperty.call(g,'candidate_intent')
+      &&(g.candidate_intent===null||OPS.has(g.candidate_intent))
+      &&boundedString(g.explanation,1024)&&boundedString(g.reason,160)
+      &&(g.mode===undefined||g.mode===null);
+    const observed=m.input.match(/T173:\d{3}/g)||[];
+    const syntax=CANON.exec(m.input.trim());
+    const exactValid=syntax&&Number(syntax[2].slice(-3))>=1&&Number(syntax[2].slice(-3))<=173;
+    const legacyRole=g.role===null||(typeof g.role==='string'&&ROLE.test(g.role)
+      &&Number(g.role.slice(-3))>=1&&Number(g.role.slice(-3))<=173
+      &&observed.length===1&&observed[0]===g.role);
+    required(m.three_analytic_facets.deliberative.trit===-1&&
+      ((g.intent===null&&g.role===null)||(legacy&&legacyRole&&!exactValid)),
+      'NEO_ABSTENTION_NOT_PRESERVED');
+    if(legacy&&typeof g.role==='string')diagnosticRole=g.role;
   }
   return {
     index:index+1,input:m.input,status:guardStatus,
     human_summary:h.summary,guard_reason:m.guard.reason||null,
+    diagnostic_role:diagnosticRole,
     model_candidate:m.learned_intent_candidate,
     intuitive:m.three_analytic_facets.intuitive.status,
     deliberative:m.three_analytic_facets.deliberative.status,

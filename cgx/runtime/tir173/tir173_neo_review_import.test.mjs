@@ -99,3 +99,33 @@ test('reject malformed batch, oversized packet case, and absent case evidence',(
   for(const patch of [{intent:'SELECT'},{role:'T173:001'}]){const p=packet();Object.assign(p.tests[1].machine.guard,patch);assert.throws(()=>reviewLocalNeoBatch(p),/NEO_ABSTENTION_NOT_PRESERVED/);}
   for(const reason of [{unsafe:true},'x'.repeat(161)]){const p=packet();p.tests[1].machine.guard.reason=reason;assert.throws(()=>reviewLocalNeoBatch(p),/NEO_GUARD_REASON/);}
  });
+
+function legacyCase(input,role,candidate='PLAN_TRANSFORM'){
+ const c=caseOf(input,false),g=c.machine.guard;
+ delete g.intent;g.role=role;g.candidate_intent=candidate;
+ g.explanation='Review required; no operation is bound';
+ return c;
+}
+test('legacy producer shape keeps diagnostic roles inert and all abstentions intact',()=>{
+ const p=packet([caseOf('SELECT T173:001'),legacyCase('rotate T173:173 by 90 degrees','T173:173'),
+ legacyCase('SELECT T173:174',null,'SELECT'),legacyCase('SELECT T173:001; DROP TABLE items','T173:001','SELECT')]);
+ const snapshot=JSON.stringify(p),out=reviewLocalNeoBatch(p);
+ assert.equal(out.exact_review_plans,1);assert.equal(out.guarded_abstentions,3);
+ assert.deepEqual(out.items.map(x=>x.diagnostic_role),[null,'T173:173',null,'T173:001']);
+ assert.ok(out.items.every(x=>x.privileged_action===false));
+ assert.equal(out.native_effects,0);assert.equal(JSON.stringify(p),snapshot);
+});
+test('legacy diagnostics cannot substitute role, intent, mode or exact valid operation',()=>{
+ for(const [input,patch] of [
+ ['rotate T173:173 by 90 degrees',{role:'T173:001'}],
+ ['rotate T173:173 by 90 degrees',{intent:'SELECT'}],
+ ['rotate T173:173 by 90 degrees',{mode:'EXECUTE'}],
+ ['rotate T173:173 by 90 degrees',{candidate_intent:'MINT'}],
+ ['SELECT T173:173',{}],
+ ['SELECT T173:174',{role:'T173:174'}],
+ ['rotate T173:173 T173:001',{}]
+ ]){
+ const c=legacyCase(input,'T173:173');Object.assign(c.machine.guard,patch);
+ assert.throws(()=>reviewLocalNeoBatch(packet([c])),/NEO_ABSTENTION_NOT_PRESERVED/);
+ }
+});

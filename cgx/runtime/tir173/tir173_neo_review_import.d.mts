@@ -5,6 +5,8 @@ export type NeoLocalReviewCase = {
  status:'EXACT_CANONICAL_REVIEW_PLAN'|'ABSTAIN_REVIEW_REQUIRED';
  human_summary:string;
  guard_reason:string|null;
+ /** Inert, unverified legacy producer reference; never an operation binding. */
+ diagnostic_role:string|null;
  model_candidate:string|null;
  intuitive:string;
  deliberative:string;
