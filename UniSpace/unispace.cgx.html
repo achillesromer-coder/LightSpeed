@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KBrD8BkeZlfH15WD4S1wQXXxfZ72FxG6SH1Szn3cDdA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FKnSoxIPKE4FvLx+ZchZhpEY5BT+4uZoynKS266Pipg='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>UniSpace · Offline CGX GUI</title>
 <style>
 :root{color-scheme:dark;--surface:#172321;--line:#354944;--ink:#f4f7f6;--muted:#b0c1bd;--accent:#b9f3dc}
@@ -41,8 +41,11 @@ pre{max-height:34vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}te
 <section id="file-drop-zone" aria-label="Local file drop zone">
 <label for="files">Add local files to the workspace</label>
 <input id="files" type="file" multiple>
+<label for="folder">Or select a folder</label>
+<input id="folder" type="file" webkitdirectory multiple>
+<button id="source-series" type="button" disabled>Export bounded source series</button>
 <button id="clear" type="button">Clear selection</button>
-<small>Drop files here or choose them on mobile. This offline view indexes names, sizes and dates locally; canonical intake still requires the governed source path.</small>
+<small>Drop files or a folder here, or choose them on mobile. The view retains relative paths. Export includes exact bytes and hashes for at most 16 files / 8 MiB, with source data separate from unreviewed semantics. Keep the originals; canonical intake still requires the governed source path.</small>
 </section>
 <section>
 <label for="document">Read a text document</label>
@@ -905,6 +908,7 @@ pre{max-height:34vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}te
 	};
 	const tabs = /* @__PURE__ */ new Map();
 	const files = /* @__PURE__ */ new Map();
+	const sourceFiles = /* @__PURE__ */ new Map();
 	let design = validateInterface(JSON.parse(byId("initial-layout").textContent));
 	const status = byId("status");
 	const search = byId("filter");
@@ -1026,47 +1030,128 @@ pre{max-height:34vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}te
 			if (sequence === importSequence) status.textContent = error.message;
 		}
 	});
+	let fileSelection = 0;
+	function safeRelativePath(value) {
+		if (typeof value !== "string" || !value || value.length > 1024 || value.startsWith("/") || value.includes("\\") || /[\x00-\x1f\x7f]/.test(value)) throw new Error("Unsafe relative source path.");
+		const parts = value.split("/");
+		if (parts.some((part) => !part || part === "." || part === ".." || part.includes(":"))) throw new Error("Unsafe relative source path.");
+		return value;
+	}
 	function indexLocalFiles(selected) {
-		if (selected.length > 500) {
-			status.textContent = "Select up to 500 files.";
-			return;
+		if (selected.length > 500) throw new Error("Select up to 500 files.");
+		const next = new Map();
+		for (const item of selected) {
+			const file = item.file || item;
+			const relativePath = safeRelativePath(item.path || file.webkitRelativePath || file.name);
+			if (next.has(relativePath)) throw new Error("Duplicate relative source path: " + relativePath);
+			next.set(relativePath, file);
 		}
+		fileSelection++;
 		files.clear();
-		for (const file of selected) {
+		sourceFiles.clear();
+		for (const [relativePath, file] of next) {
 			const id = "local:" + files.size;
+			sourceFiles.set(relativePath, file);
 			files.set(id, {
 				id,
-				title: file.name,
+				title: relativePath,
 				kind: "File",
-				status: "Local",
+				status: "Local · source unreviewed",
 				facets: ["file_space"],
 				size: file.size,
-				date: new Date(file.lastModified).toISOString().slice(0, 10)
+				date: new Date(file.lastModified || 0).toISOString().slice(0, 10)
 			});
 		}
-		status.textContent = files.size + " local FileSpace entries.";
+		byId("source-series").disabled = !sourceFiles.size;
+		status.textContent = files.size + " local source occurrences indexed; no canonical write.";
 		render();
 	}
-	byId("files").addEventListener("change", (event) => {
-		indexLocalFiles(event.currentTarget.files);
+	for (const id of ["files", "folder"]) byId(id).addEventListener("change", (event) => {
+		try { indexLocalFiles([...event.currentTarget.files]); }
+		catch (error) { status.textContent = error.message; }
 		event.currentTarget.value = "";
 	});
 	const dropZone = byId("file-drop-zone");
+	function readDirectory(reader) {
+		return new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+	}
+	async function droppedFiles(transfer) {
+		const entries = [...transfer.items].filter((item) => item.kind === "file").map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
+		if (!entries.length) return [...transfer.files];
+		const found = [];
+		async function walk(entry, prefix, depth) {
+			if (depth > 16 || found.length > 500) throw new Error("Folder depth or file count exceeds the review limit.");
+			const path = safeRelativePath(prefix + entry.name);
+			if (entry.isFile) {
+				const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+				found.push({ file, path });
+				return;
+			}
+			if (!entry.isDirectory) throw new Error("Unsupported dropped source entry.");
+			const reader = entry.createReader();
+			for (;;) {
+				const children = await readDirectory(reader);
+				if (!children.length) break;
+				for (const child of children) await walk(child, path + "/", depth + 1);
+			}
+		}
+		for (const entry of entries) await walk(entry, "", 0);
+		return found;
+	}
 	dropZone.addEventListener("dragover", (event) => {
 		if (!event.dataTransfer?.types.includes("Files")) return;
 		event.preventDefault();
 		dropZone.dataset.dragOver = "true";
 	});
 	dropZone.addEventListener("dragleave", () => { delete dropZone.dataset.dragOver; });
-	dropZone.addEventListener("drop", (event) => {
+	dropZone.addEventListener("drop", async (event) => {
 		delete dropZone.dataset.dragOver;
-		if (!event.dataTransfer?.files.length) return;
+		if (!event.dataTransfer?.files.length && !event.dataTransfer?.items.length) return;
 		event.preventDefault();
-		indexLocalFiles(event.dataTransfer.files);
+		const sequence = ++fileSelection;
+		try {
+			const selected = await droppedFiles(event.dataTransfer);
+			if (sequence === fileSelection) indexLocalFiles(selected);
+		} catch (error) { if (sequence === fileSelection) status.textContent = error.message; }
+	});
+	function base64(bytes) {
+		let binary = "";
+		for (let offset = 0; offset < bytes.length; offset += 32768)
+			binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
+		return btoa(binary);
+	}
+	byId("source-series").addEventListener("click", async () => {
+		const sequence = fileSelection;
+		const selected = [...sourceFiles].sort(([a], [b]) => a.localeCompare(b));
+		const total = selected.reduce((size, [, file]) => size + file.size, 0);
+		if (!selected.length || selected.length > 16 || total > 8 * 1024 * 1024 || selected.some(([, file]) => !file.size || file.size > 2 * 1024 * 1024)) {
+			status.textContent = "Source series held: select 1–16 nonempty files, at most 2 MiB each and 8 MiB total.";
+			return;
+		}
+		if (!crypto.subtle?.digest) { status.textContent = "Source series held: secure browser SHA-256 is unavailable."; return; }
+		const button = byId("source-series");
+		button.disabled = true;
+		try {
+			const occurrences = [];
+			for (const [path, file] of selected) {
+				const raw = new Uint8Array(await file.arrayBuffer());
+				if (sequence !== fileSelection || raw.length !== file.size) throw new Error("Source selection changed during export.");
+				const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+				occurrences.push({ relative_path: path, source_name: file.name, size_bytes: raw.length, source_sha256: sha256, source_mtime_ms: file.lastModified, bytes_base64: base64(raw) });
+			}
+			if (sequence !== fileSelection) throw new Error("Source selection changed during export.");
+			downloadDossier({ format: "unispace-local-source-series-v1", parent: "Cognigrex.cgx", state: "R0_SOURCE_REVIEW_ONLY", source_occurrences: occurrences, data_projection: { kind: "exact_byte_series", count: occurrences.length, total_bytes: total }, semantic_projection: { status: "UNREVIEWED", candidates: [] }, rights: "UNREVIEWED_PRIVATE", native_admitted: false, canonical_write: false, source_deleted: false }, "UniSpace-source-series.review.json");
+			status.textContent = occurrences.length + " exact sources exported for governed review; originals remain in place.";
+		} catch (error) { status.textContent = error.message; }
+		finally { button.disabled = !sourceFiles.size; }
 	});
 	byId("clear").addEventListener("click", () => {
+		fileSelection++;
 		files.clear();
+		sourceFiles.clear();
 		byId("files").value = "";
+		byId("folder").value = "";
+		byId("source-series").disabled = true;
 		status.textContent = "Local file selection cleared.";
 		render();
 	});
