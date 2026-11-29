@@ -77,3 +77,20 @@ from .volumetric import (
     load_volumetric_kernel,
     resolve_volumetric_topology,
 )
+
+# Source-bound digital review services; no native admission or physical actuation.
+from .review_gate import compile_review as review_printspace_sequence, review_existing_manufacturing_ir
+from .composition import compile_geometry_composition
+from .exact_contact import exact_convex_contact, ContactHold
+from .interface_qualification import plan_interface_witnesses
+from .solid_metrics import exact_nominal_convex_metrics, measure_composite_nominal
+from .tolerance_clearance import screen_static_tolerances
+from .digital_service_stack import compile_digital_service_stack, verify_digital_service_stack_backwards
+from .cross_domain_emulation import run_cross_domain_emulation, equation_kernel_fingerprint
+__all__.extend([
+    "review_printspace_sequence", "review_existing_manufacturing_ir",
+    "compile_geometry_composition", "exact_convex_contact", "ContactHold",
+    "plan_interface_witnesses", "exact_nominal_convex_metrics", "measure_composite_nominal",
+    "screen_static_tolerances", "compile_digital_service_stack", "verify_digital_service_stack_backwards",
+    "run_cross_domain_emulation", "equation_kernel_fingerprint",
+])
