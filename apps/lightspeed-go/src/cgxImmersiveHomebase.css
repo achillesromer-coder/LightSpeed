@@ -72,3 +72,55 @@
 .ls-spatial-immersive[data-camera=on] .ls-spatial-relations{z-index:2}
 .ls-spatial-immersive[data-camera=on] .ls-spatial-object{z-index:3;backdrop-filter:blur(9px);background:rgba(6,36,43,.8)!important}
 .ls-spatial-immersive[data-camera=on] .ls-spatial-object[data-selected=true]{z-index:4}
+
+/* UniSpace release visual refinement: existing spatial controls, no new authority. */
+.ls-spatial-immersive{
+  --sp-glass:rgba(19,25,44,.92);
+  --sp-line:rgba(162,173,210,.31);
+  --sp-ink:#f2f5ff;
+  --sp-soft:#c0cadb;
+  background:radial-gradient(ellipse at 7% 5%,rgba(111,65,166,.24),transparent 42%),radial-gradient(ellipse at 92% 15%,rgba(30,129,125,.22),transparent 48%),radial-gradient(ellipse at 76% 98%,rgba(174,110,66,.13),transparent 42%),linear-gradient(132deg,#111725,#181c30 55%,#101923);
+  box-shadow:0 20px 58px rgba(0,0,0,.26),inset 0 1px 0 rgba(214,222,255,.08);
+}
+.ls-spatial-toolbar,.ls-spatial-breadcrumb{
+  padding:6px 8px;border:1px solid var(--sp-line);border-radius:12px;background:rgba(12,18,32,.73);
+}
+.ls-spatial-stage{
+  --sp-bg:radial-gradient(ellipse at 28% 22%,rgba(112,76,169,.30),transparent 53%),radial-gradient(ellipse at 87% 77%,rgba(32,123,134,.26),transparent 54%),linear-gradient(145deg,#182035,#0c1220 76%);
+}
+.ls-spatial-stage[data-spatial-theme=cosmos]{
+  --sp-bg:radial-gradient(ellipse at 18% 24%,rgba(113,67,178,.46),transparent 53%),radial-gradient(ellipse at 76% 26%,rgba(29,145,153,.24),transparent 46%),radial-gradient(ellipse at 85% 88%,rgba(191,122,61,.20),transparent 52%),linear-gradient(145deg,#14182e,#090e1e 75%);
+}
+.ls-spatial-stage::before{opacity:.28}
+.ls-spatial-inspector{
+  background:linear-gradient(145deg,rgba(36,39,60,.96),rgba(17,25,40,.96));
+  box-shadow:inset 0 1px 0 rgba(217,220,255,.09),0 12px 26px rgba(0,0,0,.18);
+}
+.ls-spatial-inspector h3{font-weight:650;overflow-wrap:anywhere}
+.ls-spatial-immersive button[aria-pressed=true]{
+  border-color:#c5b3f2;background:linear-gradient(125deg,rgba(114,78,175,.40),rgba(31,123,135,.24));
+  color:#f1edff;box-shadow:inset 0 -2px 0 #bfa4ef;
+}
+.ls-spatial-immersive button:not(:disabled):hover{border-color:#d3c7f7}
+.ls-spatial-object[data-selected=true]{
+  outline:2px solid #ffdf9a;outline-offset:3px;
+  box-shadow:0 0 0 5px rgba(255,220,155,.14),0 0 22px rgba(184,135,238,.32)!important;
+}
+.ls-spatial-object:focus-visible{
+  outline:3px solid #f5f9ff;outline-offset:4px;z-index:5;
+}
+.ls-spatial-hold{background:rgba(30,24,24,.72);color:#ffe1a9}
+@media(min-width:971px){.ls-spatial-frame{grid-template-columns:minmax(0,1fr) minmax(248px,30%)}}
+@media(max-width:570px){
+  .ls-spatial-toolbar button,.ls-spatial-breadcrumb button,.ls-spatial-inspector button,.ls-spatial-inspector select,.ls-spatial-inspector input,.ls-spatial-add button{min-height:44px}
+  .ls-spatial-coordinate-edit{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-contrast:more){
+  .ls-spatial-immersive{--sp-line:#aebbd1;--sp-soft:#e0e8f5}
+  .ls-spatial-inspector{background:#111827}
+  .ls-spatial-stage::before{opacity:.55}
+}
+@media(forced-colors:active){
+  .ls-spatial-object[data-selected=true]{outline:3px solid Highlight;box-shadow:none!important}
+  .ls-spatial-immersive button[aria-pressed=true]{border:2px solid Highlight;box-shadow:none}
+}
