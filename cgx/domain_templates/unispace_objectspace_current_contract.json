@@ -349,6 +349,210 @@
         "native authority and rights gates remain held"
       ]
     },
+    "socialSpaceSafety": {
+      "status": "SOURCE_REVIEW_CONTRACT_NOT_RUNTIME_ENFORCEMENT",
+      "existingRoot": "cgx:root:cognigrex",
+      "canonicalFacet": "social_space",
+      "sourceGateRegister": {
+        "path": "cgx/review/unispace_crossspace_gate_register_v0_1.json",
+        "blob": "ba58ef20210ac5338fda786f60592ccc7b9f7",
+        "ids": [
+          "SS-01",
+          "SS-02",
+          "SS-03",
+          "SS-04",
+          "SS-05",
+          "SS-06"
+        ],
+        "preserveHistoricalBytes": true
+      },
+      "reuse": [
+        "ProfileSpace",
+        "FileSpace",
+        "DataSpace",
+        "CCC",
+        "LOAD",
+        "LOAD.Lite",
+        "IntelligenceSpace",
+        "existing ACL/lease/DBR",
+        "existing GUIOS"
+      ],
+      "population": {
+        "resolveBeforeMint": true,
+        "acceptanceRequired": true,
+        "aggregateNotMembership": true,
+        "publicCrossContextId": false
+      },
+      "media": {
+        "primitives": [
+          "publish",
+          "share",
+          "quote",
+          "comment",
+          "acknowledge",
+          "save",
+          "message",
+          "collective",
+          "stream",
+          "search",
+          "recommend",
+          "report"
+        ],
+        "originalOccurrenceAcl": true,
+        "sourceRightsRequired": true,
+        "recipientPolicyRecheck": true,
+        "derivativeProvenance": true,
+        "externalImportOptIn": true,
+        "privateContentTrainingDefault": false
+      },
+      "recommendation": {
+        "eligibleBeforeRanking": true,
+        "defaultMode": "FOLLOWING_CHRONOLOGICAL",
+        "optionalModes": [
+          "topic",
+          "learning",
+          "discovery",
+          "collective"
+        ],
+        "controls": [
+          "why shown",
+          "inspect inputs",
+          "adjust weights",
+          "reset profile",
+          "disable personalization",
+          "mute/block",
+          "correct inference"
+        ],
+        "prohibitedObjectives": [
+          "maximize compulsive engagement",
+          "sensitive-trait targeting",
+          "youth behavioral advertising",
+          "outrage amplification"
+        ],
+        "youthSafetyNonOverridable": true,
+        "paidPlacementSeparate": true,
+        "sourceDiversityAndExposureCaps": true
+      },
+      "jurisdiction": {
+        "initialScope": "AU",
+        "asOf": "2026-11-29",
+        "classification": "REQUIRES_SERVICE_LEVEL_LEGAL_REVIEW",
+        "context": [
+          "ordinary residence",
+          "current country where relevant",
+          "service classification",
+          "recipient jurisdiction",
+          "data custody",
+          "action purpose",
+          "age eligibility"
+        ],
+        "preciseLocationRequired": false,
+        "ipAloneSufficient": false,
+        "unknownOrStale": "HOLD_AFFECTED_ACTION",
+        "ruleRecord": [
+          "authority",
+          "source URI",
+          "source digest",
+          "effective interval",
+          "scope",
+          "review status",
+          "supersession",
+          "conflict handling"
+        ],
+        "sourceRefs": [
+          "https://www.legislation.gov.au/C2021A00076/latest",
+          "https://www.legislation.gov.au/F2025L00889/latest",
+          "https://www.legislation.gov.au/C2026A00083/latest/details",
+          "https://www.esafety.gov.au/about-us/industry-regulation/social-media-age-restrictions/assessment",
+          "https://www.oaic.gov.au/privacy/privacy-legislation/related-legislation/social-media-minimum-age",
+          "https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/organisations/age-assurance-technologies-and-privacy-obligations",
+          "https://www.esafety.gov.au/industry/codes/register-online-industry-codes-standards",
+          "https://www.oaic.gov.au/privacy/privacy-registers/privacy-codes/childrens-online-privacy-code",
+          "https://www.esafety.gov.au/industry/tech-trends-and-challenges/recommender-systems-and-algorithms"
+        ],
+        "sourceRefsAreNotAuthenticatedRulePacks": true
+      },
+      "age": {
+        "auRestrictedAccountMinimum": 16,
+        "under16RestrictedAccount": "DENY",
+        "unknownEligibility": "HOLD",
+        "age16To17": "YOUTH_RESTRICTED",
+        "age18Plus": "ADULT_ELIGIBILITY_NOT_UNCONDITIONAL_AUTHORITY",
+        "guardianCannotOverrideStatutoryMinimum": true,
+        "noBackdoorThroughAdapters": true,
+        "governmentIdNotMandatory": true,
+        "minimumDisclosure": true,
+        "rawEvidenceNotOnPublicLedger": true,
+        "purposeBoundRetentionAndDestruction": true,
+        "accessibleReviewAndAppeal": true
+      },
+      "safety": {
+        "unknownContentRisk": "HOLD_RISKY_DISTRIBUTION",
+        "illegalContent": "DENY_AND_APPROPRIATE_REPORTING",
+        "youthPrivateDefault": true,
+        "unsolicitedAdultToYouthContact": "DENY_DEFAULT",
+        "noAdultExplicitMaterialForMinors": true,
+        "preciseLocationOffDefault": true,
+        "blockOverridesRelationship": true,
+        "aiContactPreferenceServerEnforced": true,
+        "moderation": [
+          "report",
+          "triage",
+          "quarantine",
+          "human review",
+          "appeal",
+          "remedy",
+          "statutory reporting as applicable"
+        ],
+        "noUniversalPrivateMessageScanningClaim": true
+      },
+      "gateCrosswalk": {
+        "SS-01": [
+          "population",
+          "jurisdiction",
+          "age"
+        ],
+        "SS-02": [
+          "recommendation",
+          "media meaning and epistemic classification"
+        ],
+        "SS-03": [
+          "consent",
+          "youth safety",
+          "AI contact preferences"
+        ],
+        "SS-04": [
+          "relationship revocation",
+          "policy decision evidence",
+          "independent readback"
+        ],
+        "SS-05": [
+          "media adapters",
+          "recipient authorization",
+          "anti-spam",
+          "rights"
+        ],
+        "SS-06": [
+          "AU service assessment",
+          "lawful authorized outreach"
+        ]
+      },
+      "acceptance": [
+        "synthetic AU under-16 restricted account denial including guardian override and adapter bypass",
+        "unknown age or residence hold; travel IP not sole proof",
+        "16-17 youth defaults and no behavioral ads or adult explicit material",
+        "block/revocation invalidates delivery across peer, cache and adapter",
+        "rights check before share and recheck recipient eligibility",
+        "ineligible content excluded before ranking; chronology without personalization",
+        "source expiry/conflicting jurisdictions hold affected action",
+        "no identity evidence in public DBR; independent revocation and readback",
+        "bias/accessibility review and appeal; independent threat and regulatory review"
+      ],
+      "runtimeEnforcementVerified": false,
+      "nativeAdmission": false,
+      "gateClosureClaimed": false,
+      "publicRelease": false
+    },
     "scientificAdmission": {
       "status": "SOURCE_REVIEW_CONTRACT_NOT_RUNTIME_ENFORCEMENT",
       "existingRoot": "cgx:root:cognigrex",
