@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   COMMAND_SCHEMA,
+  createDesktopPresenceProbe,
+  desktopPresence,
+  type DesktopStatus,
+  type DesktopPresence,
   createCommandEnvelope,
   nodeExchangePresentation,
   objectContextApiPath,
@@ -171,5 +175,32 @@ describe("LS GO desktop command routing", () => {
     expect(pending).toContain("Local outbox receipt staged; Drive sync remains pending");
     expect(pending).not.toContain("Drive decision receipt written");
     expect(drive).toContain("Owner-approved Drive decision receipt written");
+  });
+});
+
+describe("rolling desktop presence", () => {
+  const now = Date.parse("2026-11-29T01:00:00Z");
+  const fresh = {ok:true,time_utc:"2026-11-29T01:00:00Z"};
+  it("requires fresh host time and never asserts authority", () => {
+    expect(desktopPresence(fresh,now).state).toBe("observed");
+    expect(desktopPresence(fresh,now).detail).toContain("authority separate");
+    expect(desktopPresence({ok:true},now).state).toBe("stale");
+    expect(desktopPresence(fresh,now+121000).state).toBe("stale");
+    expect(desktopPresence({...fresh,ok:false},now).state).toBe("degraded");
+  });
+  it("serializes requests and discards late replies after suspension", async () => {
+    let resolve!: (value: DesktopStatus)=>void;
+    let calls=0; const seen: DesktopPresence[]=[];
+    const probe=createDesktopPresenceProbe(()=>{calls++;return new Promise<DesktopStatus>(r=>{resolve=r;});},x=>seen.push(x),()=>now);
+    const pending=probe.poll(); await probe.poll();
+    expect(calls).toBe(1);probe.invalidate();resolve(fresh);await pending;
+    expect(seen.map(x=>x.state)).toEqual(["stale"]);
+    const next=probe.poll();resolve(fresh);await next;
+    expect(seen.map(x=>x.state)).toEqual(["stale","observed"]);
+  });
+  it("marks failed read unavailable without replay",async()=>{
+    const seen:DesktopPresence[]=[];
+    const probe=createDesktopPresenceProbe(async()=>{throw Error("offline");},x=>seen.push(x),()=>now);
+    await probe.poll();expect(seen[0].state).toBe("unavailable");expect(seen[0].detail).toContain("no work replayed");
   });
 });

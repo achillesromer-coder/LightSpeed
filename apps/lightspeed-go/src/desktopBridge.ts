@@ -652,7 +652,32 @@ const withTimeout = async <T>(url: string, init: RequestInit, timeoutMs = 3500):
 };
 
 export const readDesktopStatus = (origin = DEFAULT_DESKTOP_ORIGIN): Promise<DesktopStatus> =>
-  withTimeout<DesktopStatus>(`${origin}/api/v1/status`, { method: "GET" }, 10000);
+  withTimeout<DesktopStatus>(`${origin}/api/v1/status`, { method: "GET", cache: "no-store" }, 10000);
+/** Presence is a read-only observation, not authentication, peer admission or a replay trigger. */
+export type DesktopPresence = { state: "observed" | "degraded" | "stale" | "unavailable"; detail: string };
+export function desktopPresence(status: DesktopStatus, now = Date.now()): DesktopPresence {
+  const stamp = typeof status.time_utc === "string" ? Date.parse(status.time_utc) : NaN;
+  if (!Number.isFinite(stamp) || Math.abs(now - stamp) > 120_000)
+    return { state: "stale", detail: "Status returned; fresh host clock not verified." };
+  if (status.ok !== true) return { state: "degraded", detail: "Fresh desktop status reports degraded health." };
+  return { state: "observed", detail: "Fresh desktop status observed; owner and peer authority separate." };
+}
+/** Serialize probes and ignore responses after suspension. Never dispatch or replay work. */
+export function createDesktopPresenceProbe(read: () => Promise<DesktopStatus>,
+  publish: (presence: DesktopPresence) => void, now: () => number = Date.now) {
+  let busy = false, generation = 0;
+  return {
+    invalidate() { generation++; publish({state:"stale",detail:"Presence suspended; reconnect to refresh."}); },
+    async poll() {
+      if (busy) return;
+      busy = true; const current = generation;
+      try { const status = await read(); if (current === generation) publish(desktopPresence(status, now())); }
+      catch { if (current === generation) publish({state:"unavailable",detail:"Desktop status unavailable; no work replayed."}); }
+      finally { busy = false; }
+    }
+  };
+}
+
 
 export const objectContextApiPath = (
   query: string,

@@ -6,6 +6,7 @@ import "./ownerAuth.css";
 import { bindVoiceDraft, type DraftSpeechConstructor } from "./voiceDraft";
 import {
   createCommandEnvelope,
+  createDesktopPresenceProbe,
   changeDesktopOwnerPassword,
   decideDesktopReview,
   decideRepresentationReview,
@@ -97,7 +98,7 @@ app.innerHTML = `
       </div>
       <div class="connection-pill" id="desktop-pill" data-state="checking">
         <span class="status-dot"></span>
-        <div><strong>Desktop</strong><small id="desktop-pill-text">checking local runtime</small></div>
+        <div><strong>Desktop</strong><small id="desktop-pill-text">checking local runtime</small><small id="desktop-presence" role="status" aria-live="polite">Freshness not checked</small></div>
       </div>
     </header>
 
@@ -1012,6 +1013,27 @@ const refreshDesktop = async (): Promise<void> => {
 byId("refresh-desktop").addEventListener("click", () => void refreshDesktop());
 renderPending();
 void refreshDesktop();
+
+const presence = createDesktopPresenceProbe(() => readDesktopStatus(), state => {
+  const target = byId("desktop-presence");
+  target.dataset.state = state.state;
+  target.textContent = state.detail;
+});
+let presenceSuspended = false;
+const pollPresence = () => {
+  if (!presenceSuspended && !document.hidden && navigator.onLine) void presence.poll();
+};
+const updatePresence = () => {
+  if (presenceSuspended || document.hidden || !navigator.onLine) presence.invalidate();
+  else pollPresence();
+};
+window.addEventListener("online", updatePresence);
+window.addEventListener("offline", updatePresence);
+document.addEventListener("visibilitychange", updatePresence);
+window.addEventListener("pagehide", () => { presenceSuspended = true; presence.invalidate(); });
+window.addEventListener("pageshow", () => { presenceSuspended = false; updatePresence(); });
+window.setInterval(pollPresence, 30_000);
+updatePresence();
 
 const objectReviewMount = byId("object-review-catalogue");
 const objectReviewUrl = new URL("./data/cgx_object_review_catalogue.json", document.baseURI).toString();
