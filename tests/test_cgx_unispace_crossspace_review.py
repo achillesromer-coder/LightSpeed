@@ -281,3 +281,44 @@ def test_executable_current_crosscheck_rejects_drift(tmp_path, fault):
     r = json.loads(run.stdout)
     assert r['state'] == 'HOLD'
     assert r['native_admitted'] is False and r['side_effects_performed'] is False
+
+
+def test_socialspace_policy_source_boundary():
+    contract = json.loads((ROOT / 'cgx/domain_templates/unispace_objectspace_current_contract.json').read_text(encoding='utf-8'))
+    social = contract['crossGrex']['socialSpaceSafety']
+    binding = social['sourceGateRegister']
+    assert social['existingRoot'] == contract['parent'] == m.ROOT
+    assert social['canonicalFacet'] == 'social_space'
+    assert binding['ids'] == [r['id'] for r in fixture()['task_groups'] if r['space'] == 'SocialSpace']
+    raw = (ROOT / binding['path']).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == m.EXPECTED_SHA256
+    assert hashlib.sha1(b'blob ' + str(len(raw)).encode() + bytes([0]) + raw).hexdigest() == binding['blob']
+    assert binding['preserveHistoricalBytes'] is True
+    assert set(social['gateCrosswalk']) == set(binding['ids'])
+    assert all(social[k] is False for k in ('runtimeEnforcementVerified', 'nativeAdmission', 'gateClosureClaimed', 'publicRelease'))
+    assert social['status'] == 'SOURCE_REVIEW_CONTRACT_NOT_RUNTIME_ENFORCEMENT'
+
+
+def test_socialspace_policy_age_geo_media_and_recommendation_invariants():
+    social = json.loads((ROOT / 'cgx/domain_templates/unispace_objectspace_current_contract.json').read_text(encoding='utf-8'))['crossGrex']['socialSpaceSafety']
+    age, geo, media, rank, safety = (social[k] for k in ('age', 'jurisdiction', 'media', 'recommendation', 'safety'))
+    assert age['auRestrictedAccountMinimum'] == 16
+    assert age['under16RestrictedAccount'] == 'DENY'
+    assert age['unknownEligibility'] == 'HOLD'
+    assert age['age16To17'] == 'YOUTH_RESTRICTED'
+    assert age['guardianCannotOverrideStatutoryMinimum'] and age['noBackdoorThroughAdapters']
+    assert age['minimumDisclosure'] and age['rawEvidenceNotOnPublicLedger']
+    assert age['governmentIdNotMandatory'] and age['accessibleReviewAndAppeal']
+    assert geo['classification'] == 'REQUIRES_SERVICE_LEVEL_LEGAL_REVIEW'
+    assert geo['unknownOrStale'] == 'HOLD_AFFECTED_ACTION'
+    assert geo['preciseLocationRequired'] is False and geo['ipAloneSufficient'] is False
+    assert geo['sourceRefsAreNotAuthenticatedRulePacks'] is True
+    assert media['sourceRightsRequired'] and media['originalOccurrenceAcl'] and media['recipientPolicyRecheck']
+    assert media['privateContentTrainingDefault'] is False
+    assert rank['eligibleBeforeRanking'] and rank['youthSafetyNonOverridable']
+    assert rank['defaultMode'] == 'FOLLOWING_CHRONOLOGICAL'
+    assert 'disable personalization' in rank['controls'] and 'youth behavioral advertising' in rank['prohibitedObjectives']
+    assert safety['blockOverridesRelationship'] and safety['aiContactPreferenceServerEnforced']
+    assert safety['noAdultExplicitMaterialForMinors'] and safety['preciseLocationOffDefault']
+    assert social['population']['acceptanceRequired'] and social['population']['resolveBeforeMint']
+    assert social['population']['publicCrossContextId'] is False
