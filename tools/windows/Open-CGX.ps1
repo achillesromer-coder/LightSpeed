@@ -1,0 +1,123 @@
+[CmdletBinding()]
+param([string]$CarrierPath, [switch]$Probe, [switch]$NoBrowser)
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+$root='C:\Cognigrex'
+$selection='NO_CARRIER_SELECTED'
+$uri=$null
+$selectedGrex=$null
+$stateId=$null
+$carrierHash=$null
+$carrierBytes=$null
+if($CarrierPath){
+    $full=[IO.Path]::GetFullPath($CarrierPath)
+    if([IO.Path]::GetExtension($full) -ine '.cgx'){throw 'Only .cgx carrier selections accepted.'}
+    if(-not(Test-Path -LiteralPath $full -PathType Leaf)){throw 'CGX carrier file not found.'}
+    $reviewRoot='C:\CGX\Cognigrex\State\Review'
+    $head=Get-Content -LiteralPath (Join-Path $reviewRoot 'CGX_CURRENT_HANDOFF_LATEST.json') -Raw | ConvertFrom-Json
+    $index=[IO.Path]::GetFullPath([string]$head.versioned_current)
+    if((Split-Path -Parent $index) -ine $reviewRoot -or (Get-FileHash -LiteralPath $index -Algorithm SHA256).Hash -ine $head.current_sha256){throw 'Review pointer integrity failure'}
+    $review=Get-Content -LiteralPath $index -Raw | ConvertFrom-Json
+    $entry=@($review.family_resolution_review.carriers.PSObject.Properties | Where-Object {[string]$_.Value.path -ieq $full})
+    if($entry.Count -gt 1){throw 'Ambiguous carrier reference'}
+    if($entry.Count -eq 1){
+        $record=$entry[0].Value
+        if((Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -ine $record.sha256){throw 'Selected carrier digest mismatch'}
+        $mapping=@{
+            'cgx:root:cognigrex'=@('cognigrex','cgx://cognigrex/')
+            'cgx:domain:romer'=@('romer-grex','cgx://cognigrex/romer')
+            'cgx:domain:eco'=@('eco-grex','cgx://cognigrex/eco')
+            'cgx:domain:emassc'=@('emassc','cgx://cognigrex/emassc')
+            'cgx:domain:lightspeed'=@('lightspeed','cgx://cognigrex/emassc/lightspeed')
+        }
+        $binding=$mapping[[string]$record.semantic_object_id]
+        if(-not $binding -or [string]$record.state_id -notmatch '^S[0-9]{1,8}$'){throw 'Unrecognised carrier identity or revision'}
+        $selectedGrex=$binding[0]; $uri=$binding[1]; $stateId=[string]$record.state_id
+        $carrierHash=[string]$record.sha256
+        $carrierBytes=(Get-Item -LiteralPath $full).Length
+        if($carrierBytes -ne [long]$record.bytes){throw 'Selected carrier size mismatch'}
+        $selection='VERIFIED_LOCAL_REVIEW_REFERENCE'
+    }else{
+    $known=@{
+      'C:\Cognigrex\Cognigrex.cgx'='cgx://cognigrex/'
+      'C:\Cognigrex\Domains\Romer.cgx'='cgx://cognigrex/romer'
+      'C:\Cognigrex\Domains\Eco.cgx'='cgx://cognigrex/eco'
+      'C:\Cognigrex\Domains\EMASSC.cgx'='cgx://cognigrex/emassc'
+      'C:\Cognigrex\Domains\LS.cgx'='cgx://cognigrex/emassc/lightspeed'
+    }
+    $rootItem=Get-Item -LiteralPath $root
+    $physicalRoot=if($rootItem.LinkType -eq 'Junction'){[string]$rootItem.Target}else{$root}
+    foreach($item in $known.GetEnumerator()){
+        $physicalCarrier=Join-Path $physicalRoot $item.Key.Substring($root.Length+1)
+        $entryAlias=Join-Path (Split-Path -Parent $physicalRoot) 'Cognigrex.cgx'
+        if(($item.Value -eq 'cgx://cognigrex/' -and [string]::Equals($full,$entryAlias,[StringComparison]::OrdinalIgnoreCase)) -or
+           [string]::Equals($full,$item.Key,[StringComparison]::OrdinalIgnoreCase) -or
+           [string]::Equals($full,$physicalCarrier,[StringComparison]::OrdinalIgnoreCase)){
+            $uri=$item.Value
+            break
+        }
+    }
+    if($uri){
+        $resolved= & (Join-Path $root 'Tools\resolve-cgx.ps1') $uri | ConvertFrom-Json
+        if(-not $resolved.carrier_exists){throw 'CGX domain carrier missing.'}
+        $register=Get-Content -LiteralPath (Join-Path $root 'cognigrex.root.json') -Raw | ConvertFrom-Json
+        $expected=if($uri -eq 'cgx://cognigrex/'){$register.root_carrier.sha256}else{
+            $domain=($uri.TrimEnd('/') -split '/')[-1]
+            $register.domains.$domain.sha256
+        }
+        if(-not $expected -or (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -ine $expected){
+            throw 'Selected CGX carrier does not match the root register; review required.'
+        }
+        $carrierHash=[string]$expected
+        $carrierBytes=(Get-Item -LiteralPath $full).Length
+        $selection='KNOWN_CGX_LOCAL_REFERENCE'
+    }else{
+        # Do not open, read, import or forward the bytes of unknown carriers.
+        $selection='EXTERNAL_CGX_REVIEW_REQUIRED_NO_IMPORT'
+    }
+    }
+}
+$url=$null
+foreach($candidate in @('http://127.0.0.1:4173/','http://127.0.0.1:8080/')){
+    try{
+        $response=Invoke-WebRequest -Uri $candidate -UseBasicParsing -TimeoutSec 2
+        if($response.StatusCode -eq 200){$url=$candidate;break}
+    }catch{}
+}
+if($uri -and -not $selectedGrex){
+    $selectedGrex=switch($uri){
+        'cgx://cognigrex/' {'cognigrex'}
+        'cgx://cognigrex/romer' {'romer-grex'}
+        'cgx://cognigrex/eco' {'eco-grex'}
+        'cgx://cognigrex/emassc' {'emassc'}
+        'cgx://cognigrex/emassc/lightspeed' {'lightspeed'}
+    }
+}
+if($url -and $selectedGrex){
+    $url=$url+'?view=command&grex='+[Uri]::EscapeDataString($selectedGrex)
+    if($stateId){$url=$url+'&cgx_state='+[Uri]::EscapeDataString($stateId)}
+    if($carrierHash -and $carrierBytes -gt 0 -and $carrierBytes -le 16777216){
+        $url=$url+'&cgx_sha256='+[Uri]::EscapeDataString($carrierHash.ToLowerInvariant())+'&cgx_bytes='+$carrierBytes
+    }
+}
+if(-not $Probe -and -not $NoBrowser -and $url){
+    $chrome=Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
+    if(Test-Path -LiteralPath $chrome){
+        Start-Process -FilePath $chrome -ArgumentList @('--new-window',('--app='+$url)) | Out-Null
+    }else{Start-Process -FilePath $url | Out-Null}
+}
+[pscustomobject]@{
+    schema='CGX-WINDOWS-LIGHT-SHELL-OPEN/0.1'
+    state=$(if($url){'LOCAL_OPERATOR_AVAILABLE'}else{'LOCAL_OPERATOR_OFFLINE'})
+    selection=$selection
+    cgx_uri=$uri
+    requested_grex=$selectedGrex
+    requested_state=$stateId
+    native_admitted=$false
+    operator_url=$url
+    root_path=$root
+    provider_mode='existing_lightspeed_only'
+    file_import=$false
+    canonical_mutation=$false
+    windows_default_changed=$false
+} | ConvertTo-Json -Depth 3
