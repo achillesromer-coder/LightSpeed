@@ -13,6 +13,14 @@ if($CarrierPath){
     $full=[IO.Path]::GetFullPath($CarrierPath)
     if([IO.Path]::GetExtension($full) -ine '.cgx'){throw 'Only .cgx carrier selections accepted.'}
     if(-not(Test-Path -LiteralPath $full -PathType Leaf)){throw 'CGX carrier file not found.'}
+    $entryBootstrap=$null
+    if($full -ieq 'C:\CGX\LOAD.Lite.cgx'){
+        $liteReceipt='C:\CGX\Cognigrex\Receipts\CGX_LOAD_LITE_HYDRATION3_MINT_20261130.json'
+        $lite=Get-Content -LiteralPath $liteReceipt -Raw | ConvertFrom-Json
+        if((Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -ine $lite.sha256){throw 'LOAD Lite bootstrap digest mismatch.'}
+        $entryBootstrap=[pscustomobject]@{object_id=$lite.object_id;state_id=$lite.state_id;dbr_root=$lite.dbr_root;sha256=$lite.sha256;role='bootstrap_projection'}
+        $full='C:\CGX\LOAD.cgx'
+    }
     if($full -ieq 'C:\CGX\LOAD.cgx'){
         $receiptRoot='C:\CGX\Cognigrex\Receipts'
         $receipt=Get-ChildItem -LiteralPath $receiptRoot -File | Where-Object {$_.Name -match '^CGX_LOAD_(INTERNAL_PAYLOAD_CUSTODY|DIGITAL_OBJECTS|DRIVE_SOURCE_OBJECT_BINDING|DRIVE_CELL_SNAPSHOT_BINDING)_\d{8}\.json$'} | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
@@ -28,6 +36,7 @@ if($CarrierPath){
             if(-not $view.ok -or $view.state_id -ne $pin.state_id -or $view.object_id -ne $pin.object_id){throw 'LOAD receipt identity mismatch.'}
             if($Probe -or $NoBrowser){Remove-Item -LiteralPath $out; $view | Add-Member -NotePropertyName browser_opened -NotePropertyValue $false -Force}
             else{Start-Process -FilePath $out | Out-Null; $view | Add-Member -NotePropertyName browser_open_requested -NotePropertyValue $true -Force}
+            if($entryBootstrap){$view | Add-Member -NotePropertyName entry_bootstrap -NotePropertyValue $entryBootstrap -Force}
             $view | ConvertTo-Json -Depth 5
             return
         }catch{if(Test-Path -LiteralPath $out){Remove-Item -LiteralPath $out};throw}
