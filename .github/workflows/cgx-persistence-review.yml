@@ -6,6 +6,9 @@ on:
     paths:
       - "cgx/review/persistence_family/**"
       - ".github/workflows/cgx-persistence-review.yml"
+      - "desktop/LightSpeed_Runtime/lightspeed_runtime/achilles/operator.py"
+      - "desktop/LightSpeed_Runtime/lightspeed_runtime/node_exchange.py"
+      - "cgx/domain_templates/execution_lease_contract.json"
 
 permissions:
   contents: read
@@ -38,3 +41,4 @@ jobs:
           python test_content_grant.py
           python test_restore_boundary.py
           python test_native_occurrence_crosswalk.py
+          python test_native_abi_preflight.py
