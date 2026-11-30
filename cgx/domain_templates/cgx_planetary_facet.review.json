@@ -1,0 +1,250 @@
+{
+  "schema": "CGX-PLANETARY-FACET-INTEGRATION-REVIEW/1",
+  "authority": "REVIEW_ONLY_NO_NATIVE_REGISTRATION",
+  "parent": "Cognigrex.cgx",
+  "functional_carriers": [
+    "Earth.cgx.html",
+    "Eco-Grex.cgx.html"
+  ],
+  "mps_scope": "user-requested MPS capacity alignment; native MPS registry not independently authenticated",
+  "existing_contracts": [
+    "cgx/domain_templates/cognigrex_parent_topology.json",
+    "cgx/domain_templates/source_envelope_contract.json",
+    "cgx/domain_templates/toolkit_registry.json",
+    "cgx/domain_templates/plugin_capability_routes.json",
+    "cgx/domain_templates/universal_object_extension_contract.json",
+    "cgx/domain_templates/node_exchange_contract.json"
+  ],
+  "source_reuse_rule": "Existing CCC/capability router and domain-owned data are referenced; no new global source registry or native facet installation",
+  "fallback_rule": "When a body lacks a verified source/epoch/frame/rights, show HOLD and retain valid Earth-only functions in their own context; do not infer Martian/Saturnian biology or weather",
+  "extensions": {
+    "portable_code": "planetary_facet.js",
+    "browser_binding": "planetary_ui.js",
+    "no_external_assets": true,
+    "native_source_admitted": false,
+    "verified_bodies": [
+      "earth",
+      "mars",
+      "saturn"
+    ],
+    "scoped_4th_body": "titan fixture, NOT ADMITTED"
+  },
+  "facet_bindings": [
+    {
+      "facet": "CGX parent / CCC",
+      "semantic_owner": "Cognigrex.cgx",
+      "shared_mechanism": "shared typed identity and facet resolution",
+      "review_state": "REVIEW_LINKED",
+      "remaining_gate": "Native CCC registration and signed owner scope"
+    },
+    {
+      "facet": "Planetary body kernel",
+      "semantic_owner": "Earth.cgx",
+      "shared_mechanism": "planetary_facet.js; body-specific profile and projections",
+      "review_state": "PORTABLE_TESTED",
+      "remaining_gate": "PCK-proven body-fixed frames for survey/trajectory"
+    },
+    {
+      "facet": "Earth HD globe",
+      "semantic_owner": "Earth.cgx",
+      "shared_mechanism": "historical Blue Marble raster and legacy core",
+      "review_state": "RETAINED_TESTED",
+      "remaining_gate": "Current Earth tiles and redistribution rights"
+    },
+    {
+      "facet": "Mars globe",
+      "semantic_owner": "Earth.cgx",
+      "shared_mechanism": "body-specific procedurally rendered preview",
+      "review_state": "PORTABLE_TESTED",
+      "remaining_gate": "Mars orbital/surface source imagery, terrain, LOD and licence"
+    },
+    {
+      "facet": "Saturn 1-bar globe",
+      "semantic_owner": "Earth.cgx",
+      "shared_mechanism": "pressure-reference procedural preview",
+      "review_state": "PORTABLE_TESTED",
+      "remaining_gate": "PCK and instrument-backed atmosphere levels"
+    },
+    {
+      "facet": "ECW weather",
+      "semantic_owner": "Earth.cgx / Eco.cgx",
+      "shared_mechanism": "typed field envelope; reused scene and visual components",
+      "review_state": "CONTRACT_TESTED",
+      "remaining_gate": "Body-specific data, solver and forecast acceptance"
+    },
+    {
+      "facet": "Atmospheric layers",
+      "semantic_owner": "Earth.cgx / EMASSC.cgx",
+      "shared_mechanism": "pressure/height datums per body; no forced Earth vertical model",
+      "review_state": "CONTRACT_TESTED",
+      "remaining_gate": "Verified vertical profiles and source quality"
+    },
+    {
+      "facet": "Terrain / bathymetry",
+      "semantic_owner": "Earth.cgx / Eco.cgx",
+      "shared_mechanism": "body-qualified surface data and CRS",
+      "review_state": "CONTRACT_ONLY",
+      "remaining_gate": "Actual body-specific dataset and datum"
+    },
+    {
+      "facet": "Raphael T173",
+      "semantic_owner": "Raphael.cgx",
+      "shared_mechanism": "existing recursive resolver and 174 refusal",
+      "review_state": "RETAINED_TESTED",
+      "remaining_gate": "R2 independent equivalence and original meshes"
+    },
+    {
+      "facet": "Geometry composition",
+      "semantic_owner": "Raphael.cgx / Earth.cgx",
+      "shared_mechanism": "body-fixed reference transformation and angular distance",
+      "review_state": "PORTABLE_TESTED",
+      "remaining_gate": "High precision orientation frame transforms"
+    },
+    {
+      "facet": "Eco-Grex habitat",
+      "semantic_owner": "Eco.cgx",
+      "shared_mechanism": "Earth-specific model/stewardship and source workbook",
+      "review_state": "RETAINED_TESTED",
+      "remaining_gate": "Field trials, locality validation and privacy"
+    },
+    {
+      "facet": "Embedded Bio-Blocks",
+      "semantic_owner": "Eco.cgx",
+      "shared_mechanism": "source-anchored numerical model functions",
+      "review_state": "RETAINED_TESTED",
+      "remaining_gate": "Calibrated field measurements and rights"
+    },
+    {
+      "facet": "Second Cycle",
+      "semantic_owner": "Eco.cgx",
+      "shared_mechanism": "existing source workbook formula text and typed calculations",
+      "review_state": "RETAINED_TESTED",
+      "remaining_gate": "Independent physical/economic model validation"
+    },
+    {
+      "facet": "Athene",
+      "semantic_owner": "Eco.cgx / Cognigrex.cgx",
+      "shared_mechanism": "local retrieval and deterministic interaction router",
+      "review_state": "RETAINED_TESTED",
+      "remaining_gate": "Actual resident inference, lease and secure persistence"
+    },
+    {
+      "facet": "MPL / GMAT trajectory",
+      "semantic_owner": "Romer.cgx",
+      "shared_mechanism": "body-conditioned ephemeris/frame/epoch contract",
+      "review_state": "CONTRACT_ONLY",
+      "remaining_gate": "Executed GMAT solver, validated frame transforms, independent screening"
+    },
+    {
+      "facet": "InterSol / launch sites",
+      "semantic_owner": "Romer.cgx",
+      "shared_mechanism": "site workbook projections remain Earth context",
+      "review_state": "RETAINED_TESTED",
+      "remaining_gate": "Mars surface siting requires distinct source + authority"
+    },
+    {
+      "facet": "Solar Hull / solar sails",
+      "semantic_owner": "EMASSC.cgx",
+      "shared_mechanism": "body-bound irradiance and materials capability hook",
+      "review_state": "CONTRACT_ONLY",
+      "remaining_gate": "Quantified orbital solar flux and physical evidence"
+    },
+    {
+      "facet": "Mark / Luke / Apostle",
+      "semantic_owner": "Romer.cgx / EMASSC.cgx",
+      "shared_mechanism": "specialist engineering and mission dependency link",
+      "review_state": "CONTRACT_ONLY",
+      "remaining_gate": "Safety/FEM/experimental and space mission proof"
+    },
+    {
+      "facet": "RFS / EMFF",
+      "semantic_owner": "EMASSC.cgx",
+      "shared_mechanism": "specialist material/field solver reference",
+      "review_state": "CONTRACT_ONLY",
+      "remaining_gate": "Independent calibrated experimental proof"
+    },
+    {
+      "facet": "LightSpeed / LS",
+      "semantic_owner": "LS.cgx",
+      "shared_mechanism": "registered computation + node exchange/lease routes",
+      "review_state": "HOST_HELD",
+      "remaining_gate": "Authenticated live ABI/host DBR receipts"
+    },
+    {
+      "facet": "UniSpace GUI",
+      "semantic_owner": "Cognigrex.cgx / UniSpace",
+      "shared_mechanism": "one left nav, one inspector, shared body selector",
+      "review_state": "PORTABLE_TESTED",
+      "remaining_gate": "Native launch and desktop-host proof"
+    },
+    {
+      "facet": "FileSpace / DataSpace",
+      "semantic_owner": "Cognigrex.cgx",
+      "shared_mechanism": "existing source envelope and selective hydration references",
+      "review_state": "CONTRACT_ONLY",
+      "remaining_gate": "Authorised live provider readbacks and native admission"
+    },
+    {
+      "facet": "LOAD / CCC",
+      "semantic_owner": "LOAD.cgx / Cognigrex.cgx",
+      "shared_mechanism": "source digest and provenance metadata, no body copies",
+      "review_state": "CONTRACT_ONLY",
+      "remaining_gate": "Private corpus rights/ACL and R0 SHA-256"
+    },
+    {
+      "facet": "SocialSpace",
+      "semantic_owner": "Cognigrex.cgx",
+      "shared_mechanism": "planetary location framework only, no profiles ingested",
+      "review_state": "NOT_IMPLEMENTED",
+      "remaining_gate": "Independent rights/identity/privacy and native capabilities"
+    }
+  ],
+  "validation_requirements": [
+    "source SHA-256 exact bytes",
+    "NAIF/IAU frame and epoch validity",
+    "body radius/vertical datum",
+    "pressure/altitude units",
+    "licence, rights and stewardship",
+    "independent numerical regression",
+    "owner lease + native host receipt",
+    "DBR without destructive source overwrite"
+  ],
+  "blocked_native_actions": [
+    "mint",
+    "release",
+    "autonomous_commit",
+    "remote_training",
+    "host_deployment",
+    "field_authorisation"
+  ],
+  "sources": [
+    {
+      "name": "NASA NAIF SPICE PCK",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/pck.html",
+      "role": "body-fixed reference standards",
+      "status": "LINKED_NOT_KERNEL_INGESTED"
+    },
+    {
+      "name": "Mars Climate Database",
+      "url": "https://www-mars.lmd.jussieu.fr/mars/info_web/",
+      "role": "Mars atmosphere data candidate",
+      "status": "LINKED_NOT_DATASET_INGESTED"
+    },
+    {
+      "name": "NASA Saturn Facts",
+      "url": "https://science.nasa.gov/saturn/facts/",
+      "role": "gas-giant classification",
+      "status": "LINKED_NOT_DATASET_INGESTED"
+    }
+  ],
+  "claim_boundaries": {
+    "weather_solver": false,
+    "ephemeris_solver": false,
+    "native_llm": false,
+    "native_cgx_minted": false,
+    "host_deployed": false,
+    "model_fine_tuned": false,
+    "live_public_release": false
+  },
+  "publication_scope": "PUBLIC_SOURCE_ONLY_REVIEW; NO_PRIVATE_SOURCE_FILES"
+}

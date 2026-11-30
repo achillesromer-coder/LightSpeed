@@ -1,0 +1,16 @@
+<section data-earth-panel="Planetary facets" id="cgxPlanetPanel" hidden>
+  <div class="earthKicker">COGNIGREX / SHARED CELESTIAL CAPABILITY</div>
+  <h2>Planetary body adapters</h2>
+  <p class="muted">Reuse globe, weather, atmosphere, terrain, ecology and trajectory contracts by body. No field observations, ephemeris solver or native intelligence are loaded by selecting a body.</p>
+  <label for="cgxPlanetBody">Celestial body</label>
+  <select id="cgxPlanetBody" aria-label="Celestial body"><option value="earth">Earth · solid reference</option><option value="mars">Mars · solid reference</option><option value="saturn">Saturn · 1-bar pressure reference</option></select>
+  <canvas id="cgxPlanetPreview" width="560" height="345" role="img" aria-label="Synthetic reference sphere preview; not observational terrain or weather" tabindex="0"></canvas>
+  <p class="muted" id="cgxPlanetCoords"></p>
+  <div class="earthRow"><button id="cgxPlanetReset" type="button">Reset view</button><button id="cgxPlanetExport" type="button">Export workset</button></div>
+  <label for="cgxPlanetLayer">Reusable capability</label>
+  <select id="cgxPlanetLayer" aria-label="Reusable capability"><option value="globe">Globe rendering</option><option value="weather">Weather fields</option><option value="atmosphere">Atmosphere columns</option><option value="terrain">Terrain</option><option value="ecology">Ecology</option><option value="trajectory">Trajectory / GMAT</option></select>
+  <p class="cgxPlanetStatus" id="cgxPlanetStatus" role="status"></p>
+  <details><summary>Body-specific capability workset</summary><div id="cgxPlanetCatalog"></div></details>
+  <details><summary>Validate source envelope (reference-only)</summary><p class="muted">Requires exact source hash, body frame, time, vertical coordinate, units and licence reference. This checks metadata only; it never admits raw data.</p><label for="cgxPlanetSource">Paste JSON source envelope</label><textarea id="cgxPlanetSource" rows="5" placeholder='{"body_id":"mars","layer":"weather", ...}'></textarea><button id="cgxPlanetCheck" type="button">Inspect envelope</button><pre id="cgxPlanetSourceStatus" role="status">No source envelope supplied.</pre></details>
+  <p class="muted">Earth: historical Blue Marble in the existing main scene. Mars and Saturn: procedural previews only. Saturn has no solid-ground terrain. Orientation/shape constants require PCK and observational source qualification before real analyses.</p>
+</section>
