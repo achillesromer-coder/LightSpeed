@@ -10,7 +10,14 @@ $base='HKCU:\Software\Classes'
 $menu=Join-Path $base 'SystemFileAssociations\.cgx\shell\CGXOpenLightSpeed'
 $progKey=Join-Path $base $prog
 $with=Join-Path $base '.cgx\OpenWithProgids'
-$command=('"'+$hostExe+'" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$script+'" -CarrierPath "%1"')
+$legacyCommand=('"'+$hostExe+'" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$script+'" -CarrierPath "%1"')
+$command=('"'+$hostExe+'" -NoProfile -NonInteractive -File "'+$script+'" -CarrierPath "%1"')
+$verbs=@(
+    @{key=(Join-Path $base 'SystemFileAssociations\.cgx\shell\CGXBrowseFileSpace');label='Browse CGX FileSpace';action='BrowseFileSpace'},
+    @{key=(Join-Path $base 'SystemFileAssociations\.cgx\shell\CGXStageFileSpace');label='Add to UniSpace FileSpace (review)';action='StageFileSpace'},
+    @{key=(Join-Path $base 'SystemFileAssociations\.cgx\shell\CGXStageDataSpace');label='Add to UniSpace DataSpace (review)';action='StageDataSpace'}
+)
+foreach($verb in $verbs){$verb.command=('"'+$hostExe+'" -NoProfile -NonInteractive -File "'+$script+'" -Action '+$verb.action+' -CarrierPath "%1"')}
 $defaultKey=Join-Path $base '.cgx'
 $originalDefault=if(Test-Path $defaultKey){(Get-Item $defaultKey).GetValue('')}else{$null}
 $appName='UniSpace (Cognigrex)'
@@ -37,11 +44,19 @@ if($Remove -and $beforeChoice -eq $prog){throw 'Select another default in Window
 
 if($Install){
     if(-not (Test-Path -LiteralPath $script -PathType Leaf)){throw 'Missing reviewed CGX operator launcher.'}
+    if((Get-ExecutionPolicy) -eq 'AllSigned' -and (Get-AuthenticodeSignature -LiteralPath $script).Status -ne 'Valid'){throw 'Windows requires a signed launcher. Signing policy unchanged.'}
+    foreach($verb in $verbs){
+        $key=$verb.key
+        if(Test-Path -LiteralPath $key){
+            $child=Join-Path $key 'command'
+            if(-not(Test-Path -LiteralPath $child) -or (Get-Item -LiteralPath $child).GetValue('') -cne $verb.command){throw ('Existing association collision at '+$key)}
+        }
+    }
     foreach($key in @($menu,$progKey)){
         if(Test-Path -LiteralPath $key){
             $child=Join-Path $key 'shell\open\command'
             if($key -eq $menu){$child=Join-Path $key 'command'}
-            if(-not (Test-Path $child) -or (Get-Item $child).GetValue('') -cne $command){
+            if(-not (Test-Path $child) -or (Get-Item $child).GetValue('') -cnotin @($command,$legacyCommand)){
                 throw ('Existing association collision at '+$key)
             }
         }
@@ -56,6 +71,13 @@ if($Install){
     Set-Item -Path (Join-Path $progKey 'shell\open\command') -Value $command
     New-Item -Path $with -Force | Out-Null
     New-ItemProperty -Path $with -Name $prog -Value '' -PropertyType String -Force | Out-Null
+    foreach($verb in $verbs){
+        New-Item -Path $verb.key -Force | Out-Null
+        Set-Item -LiteralPath $verb.key -Value $verb.label
+        $child=Join-Path $verb.key 'command'
+        New-Item -Path $child -Force | Out-Null
+        Set-Item -LiteralPath $child -Value $verb.command
+    }
 }
 if($Install){
     New-Item -Path $appKey -Force | Out-Null
@@ -68,14 +90,21 @@ if($Install){
 }
 
 if($Remove){
+    foreach($verb in $verbs){
+        if(Test-Path -LiteralPath $verb.key){
+            $child=Join-Path $verb.key 'command'
+            if(-not(Test-Path -LiteralPath $child) -or (Get-Item -LiteralPath $child).GetValue('') -cne $verb.command){throw ('Refusing to remove modified key: '+$verb.key)}
+        }
+    }
     foreach($key in @($menu,$progKey)){
         $child=if($key -eq $menu){Join-Path $key 'command'}else{Join-Path $key 'shell\open\command'}
         if(Test-Path $key){
-            if(-not(Test-Path $child) -or (Get-Item $child).GetValue('') -cne $command){throw ('Refusing to remove modified key: '+$key)}
+            if(-not(Test-Path $child) -or (Get-Item $child).GetValue('') -cnotin @($command,$legacyCommand)){throw ('Refusing to remove modified key: '+$key)}
             Remove-Item -LiteralPath $key -Recurse -Force
         }
     }
     if(Test-Path $with){Remove-ItemProperty -Path $with -Name $prog -ErrorAction SilentlyContinue}
+    foreach($verb in $verbs){if(Test-Path -LiteralPath $verb.key){Remove-Item -LiteralPath $verb.key -Recurse -Force}}
 }
 if($Remove){
     if(Test-Path $appsKey){Remove-ItemProperty -Path $appsKey -Name $appName -ErrorAction SilentlyContinue}
@@ -108,4 +137,6 @@ $menuCmd=Join-Path $menu 'command'
     reversible=$true
     new_file_parser=$false
     source_script=$script
-} | ConvertTo-Json
+    signing_policy=(Get-ExecutionPolicy)
+    context_actions=@($verbs | ForEach-Object { @{action=$_.action;installed=(Test-Path -LiteralPath (Join-Path $_.key 'command'))} })
+} | ConvertTo-Json -Depth 4

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$CarrierPath, [switch]$Probe, [switch]$NoBrowser)
+param([string]$CarrierPath, [switch]$Probe, [switch]$NoBrowser, [ValidateSet('Open','BrowseFileSpace','StageFileSpace','StageDataSpace')][string]$Action='Open')
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $root='C:\Cognigrex'
@@ -41,6 +41,56 @@ function Resolve-LocalCarrierReceipt([string]$Path,[string]$NamePattern){
     if($Path -ieq 'C:\CGX\LOAD.Lite.cgx' -and (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ine $digest){throw 'LOAD Lite changed during receipt verification.'}
     return $pin
 }
+# Explicit local selection; preserve source data without executing it.
+function Stage-UniSpaceSource([string]$Path,[string]$Facet){
+    $full=[IO.Path]::GetFullPath($Path)
+    if($full -notmatch '^[A-Za-z]:\\' -or $full.Substring(2).Contains(':')){throw 'Ordinary local file required.'}
+    $item=Get-Item -LiteralPath $full
+    if($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Redirected or directory source held.'}
+    if($item.Length -gt 67108864){throw 'Use the existing large-carrier intake lane.'}
+    $digest=(Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
+    $root='C:\CGX\CGX_Manual_Intake'
+    $drop=Join-Path $root 'UniSpaceDrop'
+    $dest=Join-Path $drop $digest
+    $ext=$item.Extension.ToLowerInvariant()
+    if($ext -notmatch '^\.[a-z0-9]{1,12}$'){$ext='.bin'}
+    $record=[ordered]@{schema='CGX-WINDOWS-SOURCE-INTAKE/1';requested_facet=$Facet;source_name=$item.Name;source_path=$full;sha256=$digest;bytes=$item.Length;state='QUEUED_FOR_OWNER_PRIVATE_INTAKE';source_modified=$false;canonical_mutation=$false;native_admitted=$false;execution_authorized=$false}
+    if($Probe -or $NoBrowser){$record.state='PROBE_ONLY';$record | ConvertTo-Json;return}
+    foreach($d in @($root,'C:\CGX\Cognigrex\State')){
+        $ri=Get-Item -LiteralPath $d
+        if(-not $ri.PSIsContainer -or ($ri.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Approved local intake and state directories required.'}
+    }
+    if(-not(Test-Path -LiteralPath $drop)){New-Item -ItemType Directory -Path $drop | Out-Null}
+    if((Get-Item -LiteralPath $drop).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected intake refused.'}
+    if(-not(Test-Path -LiteralPath $dest)){
+        $tmp=Join-Path 'C:\CGX\Cognigrex\State' ('unispace-drop-'+[Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        $target=Join-Path $tmp ('source'+$ext)
+        Copy-Item -LiteralPath $full -Destination $target
+        if((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ine $digest -or (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -ine $digest){throw 'Source changed; candidate retained outside intake.'}
+        [IO.Directory]::Move($tmp,$dest)
+    }
+    if((Get-Item -LiteralPath $dest).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected intake object refused.'}
+    $payloads=@(Get-ChildItem -LiteralPath $dest -File | Where-Object {$_.Name -like 'source.*'})
+    if($payloads.Count -ne 1 -or ($payloads[0].Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Get-FileHash -LiteralPath $payloads[0].FullName -Algorithm SHA256).Hash -ine $digest){throw 'Existing payload mismatch.'}
+    $record.payload=$payloads[0].Name
+    $raw=[Text.Encoding]::UTF8.GetBytes(($record | ConvertTo-Json -Depth 5))
+    $hasher=[Security.Cryptography.SHA256]::Create()
+    try{$key=[BitConverter]::ToString($hasher.ComputeHash($raw)).Replace('-','').ToLowerInvariant()}finally{$hasher.Dispose()}
+    $receipt=Join-Path $dest ('request-'+$key+'.json')
+    if(-not(Test-Path -LiteralPath $receipt)){
+        $f=[IO.File]::Open($receipt,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        try{$f.Write($raw,0,$raw.Length);$f.Flush($true)}finally{$f.Dispose()}
+    }
+    $record | ConvertTo-Json -Depth 5
+}
+if($Action -in @('StageFileSpace','StageDataSpace')){
+    if(-not $CarrierPath){throw 'Explicit source selection required.'}
+    $facet=if($Action -eq 'StageFileSpace'){'filespace'}else{'dataspace'}
+    Stage-UniSpaceSource $CarrierPath $facet
+    return
+}
+
 if($CarrierPath){
     $full=[IO.Path]::GetFullPath($CarrierPath)
     if([IO.Path]::GetExtension($full) -ine '.cgx'){throw 'Only .cgx carrier selections accepted.'}
@@ -149,7 +199,8 @@ if($uri -and -not $selectedGrex){
     }
 }
 if($url -and $selectedGrex){
-    $url=$url+'?view=command&grex='+[Uri]::EscapeDataString($selectedGrex)
+    $view=if($Action -eq 'BrowseFileSpace'){'filespace'}else{'command'}
+    $url=$url+'?view='+$view+'&grex='+[Uri]::EscapeDataString($selectedGrex)
     if($stateId){$url=$url+'&cgx_state='+[Uri]::EscapeDataString($stateId)}
     if($carrierHash -and $carrierBytes -gt 0 -and $carrierBytes -le 16777216){
         $url=$url+'&cgx_sha256='+[Uri]::EscapeDataString($carrierHash.ToLowerInvariant())+'&cgx_bytes='+$carrierBytes
@@ -165,6 +216,7 @@ if(-not $Probe -and -not $NoBrowser -and $url){
     schema='CGX-WINDOWS-LIGHT-SHELL-OPEN/0.1'
     state=$(if($url){'LOCAL_OPERATOR_AVAILABLE'}else{'LOCAL_OPERATOR_OFFLINE'})
     selection=$selection
+    requested_action=$Action
     cgx_uri=$uri
     requested_grex=$selectedGrex
     requested_state=$stateId
