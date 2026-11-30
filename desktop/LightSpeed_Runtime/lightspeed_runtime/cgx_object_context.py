@@ -436,7 +436,7 @@ def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict
     import base64, html, zipfile, math
     if not re.fullmatch(r"[0-9a-f]{64}",expected_sha256):
         raise CGXObjectContextError("expected carrier digest required")
-    cards=[]
+    cards=[]; cad=[]
     with carrier.open("rb") as f:
         if hashlib.file_digest(f,"sha256").hexdigest()!=expected_sha256:
             raise CGXObjectContextError("carrier digest mismatch")
@@ -457,6 +457,16 @@ def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict
                 if hashlib.sha256(b).hexdigest()!=pins[path]["sha256"] or len(b)!=pins[path]["size_bytes"]:
                     raise CGXObjectContextError("manifest member mismatch")
                 return b
+            if "library/cad_configurations.json" in z.namelist():
+                configs=json.loads(checked("library/cad_configurations.json"))["configurations"]
+                if len(configs)>64 or len({x["configuration_id"] for x in configs})!=len(configs):
+                    raise CGXObjectContextError("invalid CAD configuration index")
+                for c in configs:
+                    raw=checked(c["object_body"]); body=json.loads(raw)
+                    if hashlib.sha256(raw).hexdigest()!=c["object_body_sha256"] or body["configuration_id"]!=c["configuration_id"] or len(body["objects"])!=c["object_count"]:
+                        raise CGXObjectContextError("CAD configuration mismatch")
+                    validate_cad_configuration(body)
+                    cad.append(body)
             index=json.loads(checked("library/semantic_objects.json"))["objects"]
             if not index or len(index)>512 or len({x["object_id"] for x in index})!=len(index):
                 raise CGXObjectContextError("invalid object catalogue")
@@ -478,6 +488,7 @@ def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict
         table=read_component_atlas(carrier,expected_sha256)
         atlas=[resolve_component_archetype(table,i)["data"] for i in table["objects"]]
     atlas_data=json.dumps(atlas,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    cad_data=json.dumps(cad,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     data=json.dumps(cards,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     state=html.escape(str(boot["state_id"])); ident=html.escape(str(boot["object_id"]))
     page="""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -485,8 +496,8 @@ def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict
 <title>UniSpace | LOAD objects</title><style>body{background:#101917;color:#dcebe5;font:16px system-ui;margin:0}main{max-width:1100px;margin:auto;padding:24px}small,p{color:#b2c9bf}select,button{background:#20372f;color:#e5fff1;border:1px solid #608576;border-radius:6px;padding:8px;margin:4px}canvas,img{width:100%;max-width:640px;background:#0a1410;border:1px solid #415d51;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto}section{border-top:1px solid #415d51;padding:16px 0}.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}</style>
 <main><small>UNISPACE / LOCAL LOAD / VERIFIED CARRIER BYTES</small><h1>ObjectSpace</h1><p>STATE """+state+""" / """+ident+"""</p><p>Digital interaction proxies; not physical qualification or distributed mint.</p>
 <label for="select">Select object</label><select id="select"></select><h2 id="name"></h2><div class="split"><div><canvas id="view" width="640" height="420"></canvas><p><button id="left">Rotate left</button><button id="right">Rotate right</button></p></div><img id="preview" alt="Verified original preview"></div>
-<section><h3>Execute geometry query</h3><div id="ops"></div><pre id="result" aria-live="polite"></pre></section><section><h3>Internal design data</h3><p id="source"></p><details><summary>Inspect object body and workbook cells</summary><pre id="body"></pre></details></section><section id="atlas-section" hidden><h3>Component archetypes</h3><label for="atlas-select">Select archetype</label><select id="atlas-select"></select><pre id="atlas-body"></pre><p>Source-defined archetypes, not qualified physical instances.</p></section></main>
-<script id="objects" type="application/json">"""+data+"""</script><script id="atlas-data" type="application/json">"""+atlas_data+"""</script><script>
+<section><h3>Execute geometry query</h3><div id="ops"></div><pre id="result" aria-live="polite"></pre></section><section><h3>Internal design data</h3><p id="source"></p><details><summary>Inspect object body and workbook cells</summary><pre id="body"></pre></details></section><section id="atlas-section" hidden><h3>Component archetypes</h3><label for="atlas-select">Select archetype</label><select id="atlas-select"></select><pre id="atlas-body"></pre><p>Source-defined archetypes, not qualified physical instances.</p></section><section id="cad-section" hidden><h3>Native CAD configuration data</h3><label>Configuration <select id="cad-config"></select></label><label>Object <select id="cad-object"></select></label><p id="cad-status"></p><pre id="cad-body"></pre><p>Exact source properties and shape-payload bindings; not a FreeCAD solver or certified solid render.</p></section></main>
+<script id="objects" type="application/json">"""+data+"""</script><script id="atlas-data" type="application/json">"""+atlas_data+"""</script><script id="cad-data" type="application/json">"""+cad_data+"""</script><script>
 'use strict';const rows=JSON.parse(document.getElementById('objects').textContent),$=id=>document.getElementById(id);
 let angle=.5;const select=$('select');rows.forEach((r,i)=>select.add(new Option(r.object.twin_id||r.object.object_id,String(i))));
 function active(){return rows[Number(select.value)]}
@@ -499,6 +510,7 @@ function show(){const r=active(),o=r.object;$('name').textContent=o.object_id;$(
 select.onchange=show;$('left').onclick=()=>{angle-=.2;draw()};$('right').onclick=()=>{angle+=.2;draw()};show();
 const atlasRows=JSON.parse($('atlas-data').textContent);if(atlasRows.length){const a=$('atlas-select');atlasRows.forEach((x,i)=>a.add(new Option(x.ID+' / '+x['Component Archetype'],String(i))));const inspect=()=>{$('atlas-body').textContent=JSON.stringify(atlasRows[Number(a.value)],null,2)};a.onchange=inspect;$('atlas-section').hidden=false;inspect()}
 
+const cadRows=JSON.parse($('cad-data').textContent);if(cadRows.length){const c=$('cad-config'),o=$('cad-object');cadRows.forEach((x,i)=>c.add(new Option(x.configuration_id,String(i))));function inspectCad(){const obj=cadRows[Number(c.value)].objects[Number(o.value)];$('cad-status').textContent=obj.properties.length+' properties / '+obj.shape_payloads.length+' shape members';$('cad-body').textContent=JSON.stringify(obj,null,2)}function selectCad(){o.replaceChildren();cadRows[Number(c.value)].objects.forEach((x,i)=>o.add(new Option(x.name+' / '+x.label,String(i))));inspectCad()}c.onchange=selectCad;o.onchange=inspectCad;$('cad-section').hidden=false;selectCad()}
 </script></html>"""
     output.write_text(page,encoding="utf-8")
     return {"ok":True,"state_id":boot["state_id"],"object_id":boot["object_id"],"objects":len(cards),"visuals_verified":len(cards),"output":str(output),"native_admitted":False,"offline_view":True}
@@ -567,6 +579,25 @@ def read_component_atlas(carrier: Path, expected_sha256: str):
     table=json.loads(raw)
     for identity in table["objects"]:resolve_component_archetype(table,identity)
     return table
+
+def validate_cad_configuration(body):
+    """Check scoped object identities without asserting solver or physical qualification."""
+    if body.get("schema")!="CGX-CONFIGURATION-SCOPED-CAD-OBJECTS/1":
+        raise CGXObjectContextError("unsupported CAD configuration")
+    config=body["configuration_id"]
+    seen=set()
+    for o in body["objects"]:
+        name=o["name"]
+        if not name or o["object_id"]!=config+":"+name or name in seen or o["declaration"].get("name")!=name:
+            raise CGXObjectContextError("invalid scoped CAD object")
+        seen.add(name)
+        if not isinstance(o["properties"],list) or not isinstance(o["shape_payloads"],list):
+            raise CGXObjectContextError("invalid CAD property body")
+        for f in o["shape_payloads"]:
+            if not re.fullmatch(r"[0-9a-f]{64}",f["sha256"]) or type(f["bytes"]) is not int or f["bytes"]<0:
+                raise CGXObjectContextError("invalid CAD shape evidence")
+    return len(seen)
+
 
 if __name__=="__main__":
     import argparse

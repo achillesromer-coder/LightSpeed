@@ -3551,9 +3551,9 @@
       "sha256": "5558ca28757e4714e790c294de34d31cece6ec5183197cd57009d4cf927419f0"
     },
     {
-      "bytes": 32500,
+      "bytes": 35532,
       "path": "LightSpeed_Runtime/lightspeed_runtime/cgx_object_context.py",
-      "sha256": "cd5d718688dfb6528056fcaecc7331509d3d6b4cfa3df9d9d131b3af1debacc9"
+      "sha256": "0e631f12fb0f0f1d3b5f206d0a5d0ef72541092396fd903437e698ef5c1f9a94"
     },
     {
       "bytes": 13982,
