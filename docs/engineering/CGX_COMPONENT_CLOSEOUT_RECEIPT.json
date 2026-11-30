@@ -1,0 +1,55 @@
+{
+  "schema": "CGX-COMPONENT-CLOSEOUT-REVIEW-RECEIPT/1",
+  "date": "2026-12-01",
+  "parent": "Cognigrex.cgx",
+  "review_only": true,
+  "existing_ccc_routes_reused_as_references": [
+    "cgx.resolve_context",
+    "cgx.object_context",
+    "cgx.plan_query",
+    "cgx.cross_analysis",
+    "extensions.plan",
+    "sources.envelope",
+    "tests.plan",
+    "science.query",
+    "receipts.list",
+    "receipts.open",
+    "node.exchange.status",
+    "consequence.preflight"
+  ],
+  "source_facet_count": 24,
+  "earth_context_review_status": {
+    "PORTABLE_REVIEW_TESTED": 8,
+    "CONTRACT_REVIEW": 2,
+    "HELD": 14,
+    "NOT_APPLICABLE": 0,
+    "NATIVE_ACCEPTED": 0
+  },
+  "regressions": {
+    "closeout_pure_checks": 1146,
+    "new_browser_checks": 108,
+    "legacy_earth_browser_checks": 94,
+    "legacy_eco_browser_checks": 70,
+    "planetary_geometry_checks": 2130,
+    "mps_crosswalk_checks": 159,
+    "total_pass": 3707,
+    "uncaught_js_exceptions": 0,
+    "external_requests": 0
+  },
+  "source_only_git": true,
+  "native_ccc_registered": false,
+  "native_host_executed": false,
+  "minted": false,
+  "trained_model_weights": false,
+  "signed_dbr": false,
+  "public_release": false,
+  "direct_file_launch_verified": false,
+  "privacy_note": "Owner-private HTML and workbook archived separately; the review code/stripped crosswalk contains no private raw source bytes.",
+  "constraints": [
+    "Preserve existing Cognigrex and domain-owned semantic authority",
+    "Require original native CCC/MPS readback and current lease before admission",
+    "A source-reference digest is a user declaration until independently verified",
+    "No destructive retirement or product version proliferation",
+    "No automatic reactivation of CGX automations"
+  ]
+}

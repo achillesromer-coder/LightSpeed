@@ -1,0 +1,28 @@
+<section data-earth-panel="Component closure" id="cgxClosurePanel" hidden>
+  <div class="earthKicker">COGNIGREX / CCC / SHARED ENGINE FACETS</div>
+  <h2>Component completion channel</h2>
+  <p class="muted">Review 24 existing MPS facet bindings through the same Cognigrex capability plane. Only local evidence can be added here; no mint, model training, host mutation or public release is performed.</p>
+  <div class="cgxClosureMetrics" id="cgxClosureMetrics" aria-live="polite"></div>
+  <label for="cgxClosureBody">Body context</label>
+  <select id="cgxClosureBody"><option value="earth">Earth</option><option value="mars">Mars</option><option value="saturn">Saturn</option></select>
+  <label for="cgxClosureFilter">View facets</label>
+  <select id="cgxClosureFilter"><option value="all">All shared/specialist facets</option><option value="review">Locally testable</option><option value="held">Held or contract-only</option><option value="inapplicable">Not applicable</option></select>
+  <div id="cgxClosureFacets" class="cgxClosureList" aria-label="Existing cross-Grex facet bindings"></div>
+  <div id="cgxClosureDetail" role="status" class="cgxClosureDetail">Select a component to inspect its engine, owner, source and acceptance gates.</div>
+  <details><summary>Run a qualified local engine</summary>
+    <p class="muted">Pure geometry reference calculations, not physical simulation or field evidence.</p>
+    <label for="cgxClosureAction">Local function</label>
+    <select id="cgxClosureAction"><option value="distance">Body-specific approximate angular distance</option><option value="location">Planetocentric location normalization</option><option value="body-fixed">Reference radial body-fixed XYZ</option></select>
+    <div class="cgxClosureInputs"><label>Lat 1<input type="number" id="cgxClosureLat" value="0" step="any" min="-90" max="90"></label><label>Lon 1<input type="number" id="cgxClosureLon" value="0" step="any"></label><label>Lat 2<input type="number" id="cgxClosureLat2" value="0" step="any" min="-90" max="90"></label><label>Lon 2<input type="number" id="cgxClosureLon2" value="90" step="any"></label></div>
+    <button type="button" id="cgxClosureRun">Run local function</button><pre id="cgxClosureResult" role="status">No calculation run.</pre>
+  </details>
+  <details><summary>Record review evidence (unsigned)</summary>
+    <p class="muted">Only an exact source reference and SHA-256 supplied by you. A record is not a source readback or native DBR signature.</p>
+    <label for="cgxClosureSource">Source reference</label><input id="cgxClosureSource" maxlength="256" placeholder="source:provider/revision" autocomplete="off">
+    <label for="cgxClosureDigest">Source SHA-256</label><input id="cgxClosureDigest" maxlength="64" placeholder="64 lowercase hexadecimal characters" autocomplete="off">
+    <label for="cgxClosureNote">Review note</label><textarea rows="2" id="cgxClosureNote" maxlength="1000" placeholder="What was inspected locally?"></textarea>
+    <button type="button" id="cgxClosureAdd">Add local review note</button><p id="cgxClosureEvidenceState" role="status">No evidence recorded.</p>
+  </details>
+  <div class="earthRow"><button type="button" id="cgxClosureExport">Export unsigned handoff</button><button type="button" id="cgxClosureClear">Clear local review</button></div>
+  <p class="muted">Uses existing routes: <code>cgx.resolve_context</code>, <code>extensions.plan</code>, <code>sources.envelope</code>, <code>tests.plan</code>, <code>receipts.open</code>. These are references, not an installed native provider bridge.</p>
+</section>
