@@ -3286,9 +3286,9 @@
       "sha256": "6737936b06a6b543ded5c4d852d758260d4b54cd740b87ae6116454fc0cb483b"
     },
     {
-      "bytes": 60034,
+      "bytes": 61025,
       "path": "LightSpeed_Runtime/lightspeed_runtime/local_floor_runner.py",
-      "sha256": "0912c04c8b493f304201169351b2ffd5ab96b3fa9e633373a009efda37d53ba6"
+      "sha256": "e9b38db3077dc1af664925f97d8311d34605c48bd90f9fdbe17b53bf58df152d"
     },
     {
       "bytes": 9880,
@@ -3551,9 +3551,9 @@
       "sha256": "5558ca28757e4714e790c294de34d31cece6ec5183197cd57009d4cf927419f0"
     },
     {
-      "bytes": 15382,
+      "bytes": 27686,
       "path": "LightSpeed_Runtime/lightspeed_runtime/cgx_object_context.py",
-      "sha256": "f0996420a0322024e6527287ce65079bef9a94fc815a762cf53e1a9c739d40e6"
+      "sha256": "e688c8f9687372c570d5924ad9bba9cdbebf7352d95d1918be17daec84ede901"
     },
     {
       "bytes": 13982,
@@ -3586,9 +3586,9 @@
       "sha256": "d1126272d12328cca836a63751935b3b4b8ba63e78a3a4061d01f37169c97311"
     },
     {
-      "bytes": 83673,
+      "bytes": 84602,
       "path": "LightSpeed_Runtime/lightspeed_runtime/ls_go_job_consumer.py",
-      "sha256": "15820aded2a468cf9c31bbae7b920cd0e90791b21079f94b316ec73cf6356768"
+      "sha256": "d097ae442311dad4ad4ae77308fa7c564afecefbba155f70a7271d7d841e9485"
     },
     {
       "bytes": 30898,
@@ -3671,9 +3671,9 @@
       "sha256": "a2333a1b4d4248208d4264ffcd138affc5edd9f86707ee2509c2c894218c3d10"
     },
     {
-      "bytes": 83688,
+      "bytes": 85288,
       "path": "LightSpeed_Runtime/tests/test_ls_go_job_consumer.py",
-      "sha256": "e08ab9281833ab967cfaff69bd01c15183ca46920760dfabc699b4881d687fb7"
+      "sha256": "c9c99c1846023fe05f29a13fec189ce984cb9f82734a1b61b3b045c8b46602ea"
     },
     {
       "bytes": 1853,
