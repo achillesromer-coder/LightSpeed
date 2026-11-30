@@ -1078,20 +1078,35 @@ class LSGoJobConsumer:
                 raise FloorExecutionUncertain(
                     "floor client stopped; Ollama server outcome unverified; retain running claim for recovery"
                 ) from exc
-        if child.returncode != 0:
+        # Exit 1 can mean a durable pre-inference rejection, not an unknown run.
+        # All other nonzero exits remain uncertain.
+        if child.returncode not in (0, 1):
             self._hold_floor_uncertain(job_id, "floor_child_nonzero_exit")
         try:
             summary = json.loads(output)
             path = Path(summary["receipt_path"])
             receipt = json.loads(path.read_text(encoding="utf-8"))
         except (KeyError, OSError, ValueError, TypeError):
-            self._hold_floor_uncertain(job_id, "floor_receipt_unreadable")
+            self._hold_floor_uncertain(job_id, "floor_child_nonzero_exit" if child.returncode else "floor_receipt_unreadable")
         if (not isinstance(summary, dict) or not isinstance(receipt, dict)
                 or not path.is_absolute() or receipt.get("receipt_path") != str(path)
                 or str(receipt.get("floor") or "").casefold() != floor.casefold()
                 or receipt.get("execution_claim_id") != claim_id
                 or receipt.get("status") != summary.get("status")):
             self._hold_floor_uncertain(job_id, "floor_receipt_identity_mismatch")
+        if child.returncode == 1:
+            usage = receipt.get("usage_accounting")
+            if not (receipt.get("status") == "blocked"
+                    and receipt.get("dry_run") is False
+                    and receipt.get("server_outcome_uncertain") is False
+                    and isinstance(receipt.get("blocked_reason"), str)
+                    and receipt["blocked_reason"]
+                    and isinstance(usage, dict)
+                    and type(usage.get("ollama_generate_attempts")) is int
+                    and usage["ollama_generate_attempts"] == 0
+                    and "response" not in receipt):
+                self._hold_floor_uncertain(job_id, "floor_child_nonzero_exit")
+            return receipt
         if (receipt.get("server_outcome_uncertain") is True
                 or (receipt.get("status") == "failed"
                     and receipt.get("server_outcome_uncertain") is not False)):

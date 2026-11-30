@@ -1788,3 +1788,30 @@ def test_pool_invalid_metadata_fails_closed(tmp_path):
     assert c.execution_pool_review()["malformed_metadata_count"]==1
     assert c.process_once()["results_written"]==0
     assert all(not c._claim_job(j["id"],expected_job=j) for j in c.pending_jobs())
+
+
+def test_supervised_floor_preflight_rejection_is_terminal(tmp_path, monkeypatch):
+    consumer = ls_go_job_consumer.LSGoJobConsumer(tmp_path, db=object())
+    consumer._execution_claims[601] = {
+        "claim_id": "a" * 32, "native_budget": dict(ls_go_job_consumer.FLOOR_NATIVE_BUDGET),
+    }
+    monkeypatch.setattr(consumer, "_require_live_claim", lambda _: None)
+    path = tmp_path / "floor.json"
+    receipt = {"status": "blocked", "floor": "Smith", "receipt_path": str(path),
+               "execution_claim_id": "a" * 32, "dry_run": False,
+               "blocked_reason": "prompt exceeds claimed UTF-8 byte ceiling",
+               "server_outcome_uncertain": False,
+               "usage_accounting": {"ollama_generate_attempts": 0}}
+    class Child:
+        returncode = 1
+        def communicate(self, timeout=None):
+            return json.dumps({"status": "blocked", "receipt_path": str(path)}), None
+    monkeypatch.setattr(ls_go_job_consumer.subprocess, "Popen", lambda *a, **kw: Child())
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    assert consumer._run_floor_supervised(job_id=601, floor="Smith", allow_heavy=False, receipt_target="neo") == receipt
+    assert not consumer._stop.is_set()
+    receipt["usage_accounting"]["ollama_generate_attempts"] = 1
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    monkeypatch.setattr(consumer, "_mark_floor_uncertain", lambda *_: None)
+    with pytest.raises(ls_go_job_consumer.FloorExecutionUncertain):
+        consumer._run_floor_supervised(job_id=601, floor="Smith", allow_heavy=False, receipt_target="neo")
