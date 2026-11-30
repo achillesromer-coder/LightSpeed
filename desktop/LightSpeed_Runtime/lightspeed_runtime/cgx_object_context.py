@@ -447,6 +447,7 @@ def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict
             def read(path,limit=32*1024*1024):
                 if z.getinfo(path).file_size>limit: raise CGXObjectContextError("member exceeds read budget")
                 return z.read(path)
+            has_atlas="library/component_archetypes.json" in z.namelist()
             boot=json.loads(read("cgx/bootstrap.json"))
             manifest=json.loads(read("cgx/manifest.json"))
             pins={x["path"]:x for x in manifest["files"]}
@@ -472,6 +473,11 @@ def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict
                 b=read(path,16*1024*1024)
                 if len(b)!=preview["bytes"] or hashlib.sha256(b).hexdigest()!=h or not b.startswith(b"\x89PNG\r\n\x1a\n"): raise CGXObjectContextError("preview mismatch")
                 cards.append({"object":obj,"preview":"data:image/png;base64,"+base64.b64encode(b).decode("ascii")})
+    atlas=[]
+    if has_atlas:
+        table=read_component_atlas(carrier,expected_sha256)
+        atlas=[resolve_component_archetype(table,i)["data"] for i in table["objects"]]
+    atlas_data=json.dumps(atlas,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     data=json.dumps(cards,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     state=html.escape(str(boot["state_id"])); ident=html.escape(str(boot["object_id"]))
     page="""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -479,8 +485,8 @@ def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict
 <title>UniSpace | LOAD objects</title><style>body{background:#101917;color:#dcebe5;font:16px system-ui;margin:0}main{max-width:1100px;margin:auto;padding:24px}small,p{color:#b2c9bf}select,button{background:#20372f;color:#e5fff1;border:1px solid #608576;border-radius:6px;padding:8px;margin:4px}canvas,img{width:100%;max-width:640px;background:#0a1410;border:1px solid #415d51;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto}section{border-top:1px solid #415d51;padding:16px 0}.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}</style>
 <main><small>UNISPACE / LOCAL LOAD / VERIFIED CARRIER BYTES</small><h1>ObjectSpace</h1><p>STATE """+state+""" / """+ident+"""</p><p>Digital interaction proxies; not physical qualification or distributed mint.</p>
 <label for="select">Select object</label><select id="select"></select><h2 id="name"></h2><div class="split"><div><canvas id="view" width="640" height="420"></canvas><p><button id="left">Rotate left</button><button id="right">Rotate right</button></p></div><img id="preview" alt="Verified original preview"></div>
-<section><h3>Execute geometry query</h3><div id="ops"></div><pre id="result" aria-live="polite"></pre></section><section><h3>Internal design data</h3><p id="source"></p><details><summary>Inspect object body and workbook cells</summary><pre id="body"></pre></details></section></main>
-<script id="objects" type="application/json">"""+data+"""</script><script>
+<section><h3>Execute geometry query</h3><div id="ops"></div><pre id="result" aria-live="polite"></pre></section><section><h3>Internal design data</h3><p id="source"></p><details><summary>Inspect object body and workbook cells</summary><pre id="body"></pre></details></section><section id="atlas-section" hidden><h3>Component archetypes</h3><label for="atlas-select">Select archetype</label><select id="atlas-select"></select><pre id="atlas-body"></pre><p>Source-defined archetypes, not qualified physical instances.</p></section></main>
+<script id="objects" type="application/json">"""+data+"""</script><script id="atlas-data" type="application/json">"""+atlas_data+"""</script><script>
 'use strict';const rows=JSON.parse(document.getElementById('objects').textContent),$=id=>document.getElementById(id);
 let angle=.5;const select=$('select');rows.forEach((r,i)=>select.add(new Option(r.object.twin_id||r.object.object_id,String(i))));
 function active(){return rows[Number(select.value)]}
@@ -491,10 +497,76 @@ ctx.strokeStyle='#71d7a6';for(const face of f){ctx.beginPath();face.forEach((i,j
 function compute(op){const g=active().object.geometry;if(op==='vertex_count')return g.vertices.length;if(op==='face_count')return g.faces.length;if(op==='bounds')return [0,1,2].map(i=>range(g.vertices,i));throw Error('Unsupported operation')}
 function show(){const r=active(),o=r.object;$('name').textContent=o.object_id;$('preview').src=r.preview;$('source').textContent=o.source_data.state+' / '+(o.source_data.workbook_cells?.length||0)+' structured sheets / '+o.geometry.units;$('body').textContent=JSON.stringify(o,null,2);$('ops').replaceChildren();for(const op of o.functions){const b=document.createElement('button');b.textContent=op;b.onclick=()=>{$('result').textContent=JSON.stringify(compute(op),null,2)};$('ops').append(b)}$('result').textContent=JSON.stringify(compute('bounds'));draw()}
 select.onchange=show;$('left').onclick=()=>{angle-=.2;draw()};$('right').onclick=()=>{angle+=.2;draw()};show();
+const atlasRows=JSON.parse($('atlas-data').textContent);if(atlasRows.length){const a=$('atlas-select');atlasRows.forEach((x,i)=>a.add(new Option(x.ID+' / '+x['Component Archetype'],String(i))));const inspect=()=>{$('atlas-body').textContent=JSON.stringify(atlasRows[Number(a.value)],null,2)};a.onchange=inspect;$('atlas-section').hidden=false;inspect()}
+
 </script></html>"""
     output.write_text(page,encoding="utf-8")
     return {"ok":True,"state_id":boot["state_id"],"object_id":boot["object_id"],"objects":len(cards),"visuals_verified":len(cards),"output":str(output),"native_admitted":False,"offline_view":True}
 
+
+
+def _atlas_record_digest(record):
+    return hashlib.sha256(json.dumps(record,ensure_ascii=True,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+
+
+def encode_component_atlas(atlas):
+    """Lossless shared-string encoding; archetype identities are not T173 shape roles."""
+    if atlas.get("schema")!="CGX-COMPONENT-GEOMETRY-ATLAS/0.1":
+        raise CGXObjectContextError("unsupported atlas")
+    headers=atlas["headers"]; records=atlas["records"]
+    if len(headers)!=len(set(headers)) or "ID" not in headers or len(records)!=atlas["record_count"]:
+        raise CGXObjectContextError("atlas shape mismatch")
+    dictionary=[]; indices={}; objects={}
+    for row in records:
+        if set(row)!=set(headers) or not all(isinstance(row[k],str) for k in headers):
+            raise CGXObjectContextError("atlas record shape mismatch")
+        identity=row["ID"]
+        if not re.fullmatch(r"CGA-[A-Z0-9]+-\d{3}",identity) or identity in objects:
+            raise CGXObjectContextError("invalid or duplicate archetype")
+        cells=[]
+        for k in headers:
+            v=row[k]
+            if v not in indices: indices[v]=len(dictionary);dictionary.append(v)
+            cells.append(indices[v])
+        objects[identity]={"cells":cells,"sha256":_atlas_record_digest(row)}
+    return {"schema":"CGX-LOSSLESS-ARCHETYPE-TABLE/1","headers":headers,"dictionary":dictionary,
+            "objects":objects,"metadata":{k:v for k,v in atlas.items() if k not in ("records","headers")},
+            "physical_qualification":False,"native_admission":False}
+
+
+def resolve_component_archetype(table, identity):
+    if table.get("schema")!="CGX-LOSSLESS-ARCHETYPE-TABLE/1":
+        raise CGXObjectContextError("unsupported archetype table")
+    entry=table["objects"][identity];headers=table["headers"];dictionary=table["dictionary"];cells=entry["cells"]
+    if len(headers)!=len(set(headers)) or len(cells)!=len(headers) or any(type(i) is not int or i<0 or i>=len(dictionary) for i in cells):
+        raise CGXObjectContextError("invalid shorthand")
+    row=dict(zip(headers,(dictionary[i] for i in cells)))
+    if row.get("ID")!=identity or _atlas_record_digest(row)!=entry["sha256"]:
+        raise CGXObjectContextError("archetype integrity mismatch")
+    return {"schema":"CGX-COMPONENT-ARCHETYPE-OBJECT/1","object_id":identity,"data":row,
+            "representation_class":"SOURCE_DEFINED_ARCHETYPE","geometry_parameters":row["Geometric Parameters"],
+            "physical_qualification":False,"native_admission":False}
+
+
+def read_component_atlas(carrier: Path, expected_sha256: str):
+    """Resolve internal object bodies from a receipt-pinned local carrier."""
+    import zipfile
+    if not re.fullmatch(r"[0-9a-f]{64}",expected_sha256):
+        raise CGXObjectContextError("expected carrier digest required")
+    name="library/component_archetypes.json"
+    with carrier.open("rb") as f:
+        if hashlib.file_digest(f,"sha256").hexdigest()!=expected_sha256:raise CGXObjectContextError("carrier digest mismatch")
+        f.seek(0)
+        with zipfile.ZipFile(f) as z:
+            if z.namelist().count(name)!=1 or z.getinfo(name).file_size>16*1024*1024:
+                raise CGXObjectContextError("archetype table missing or oversized")
+            raw=z.read(name);m=json.loads(z.read("cgx/manifest.json"))
+            pins=[x for x in m["files"] if x["path"]==name]
+            if len(pins)!=1 or pins[0]["size_bytes"]!=len(raw) or pins[0]["sha256"]!=hashlib.sha256(raw).hexdigest():
+                raise CGXObjectContextError("archetype table digest mismatch")
+    table=json.loads(raw)
+    for identity in table["objects"]:resolve_component_archetype(table,identity)
+    return table
 
 if __name__=="__main__":
     import argparse
