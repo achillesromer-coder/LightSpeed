@@ -2,7 +2,7 @@
 const expected = '1138da5af4e1c66eb60120dd050e2037fc8d7799a9ccebb01ad48089b234785f';
 const ui = id => document.getElementById(id);
 const text = new TextDecoder();
-let session, quadrant = '', visible = [], generation = 0;
+let session, quadrant = '', folder = '', visible = [], generation = 0;
 async function sha(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
 }
@@ -119,9 +119,26 @@ async function prepareGeometry(state){
   };
   await selectGeometry(state,0);
 }
+function folderPaths(rows) {
+  const dirs = new Set(['']);
+  for (const row of rows) {
+    const parts = row.path.split('/');
+    for (let i=1;i<parts.length;i++) dirs.add(parts.slice(0,i).join('/'));
+  }
+  return [...dirs].sort();
+}
+function refreshFolders() {
+  const dirs = folderPaths(session.rows.filter(r => !quadrant || r.quadrant === quadrant));
+  if (!dirs.includes(folder)) folder = '';
+  ui('folder').replaceChildren(...dirs.map(d => new Option(d || 'All folders',d)));
+  ui('folder').value = folder;
+  ui('folder-path').textContent = folder ? 'Folder: /' + folder : 'Carrier root — all folders';
+  ui('folder-up').disabled = !folder;
+}
 function filter() {
+  if (!session) return;
   const q = ui('query').value.toLowerCase();
-  visible = session.rows.filter(r => (!quadrant || r.quadrant === quadrant) && r.path.toLowerCase().includes(q));
+  visible = session.rows.filter(r => (!quadrant || r.quadrant === quadrant) && (!folder || r.path.startsWith(folder + '/')) && r.path.toLowerCase().includes(q));
   ui('members').replaceChildren(...visible.map(r => new Option(r.path,r.path)));
   if (visible.length) ui('members').selectedIndex = 0;
   const total = visible.reduce((n,r) => n + r.size_bytes, 0);
@@ -129,8 +146,8 @@ function filter() {
   ui('matches').textContent = visible.length + ' files · ' + total + ' bytes' + (visible.length && ui('series').disabled ? ' · Narrow the filter to export this series.' : '');
   describe();
 }
-ui('carrier').onchange = async () => {
-  const ticket = ++generation, file = ui('carrier').files[0];
+async function openCarrier(file) {
+  const ticket = ++generation;
   session = undefined; ui('workspace').hidden = true; ui('geometry').hidden=true; ++geometryRevision;
   ui('handshake').textContent = 'Waiting for a carrier.';
   if (!file) return;
@@ -158,16 +175,30 @@ ui('carrier').onchange = async () => {
       return {...r, quadrant:n.quadrant, semantic_path:n.semantic_path, cell:n.cell};
     });
     if (ticket !== generation) return;
-    session = state; session.boot = boot; session.digest=identity; quadrant = ''; ui('query').value = '';
+    session = state; session.boot = boot; session.digest=identity; quadrant = ''; folder = ''; ui('query').value = '';
     ui('identity').textContent = boot.state_id + ' · ' + boot.object_id;
     ui('quadrants').replaceChildren(...['',...new Set(state.rows.map(r=>r.quadrant).sort())].map(k => {
       const b = document.createElement('button'); b.type='button'; b.textContent=k || 'All quadrants';
-      b.setAttribute('aria-pressed',String(!k)); b.onclick=()=>{quadrant=k;for(const x of b.parentNode.children)x.setAttribute('aria-pressed',String(x===b));filter();};return b;
+      b.setAttribute('aria-pressed',String(!k)); b.onclick=()=>{quadrant=k;folder='';for(const x of b.parentNode.children)x.setAttribute('aria-pressed',String(x===b));refreshFolders();filter();};return b;
     }));
-    filter(); await prepareGeometry(state); if(ticket!==generation)return; ui('workspace').hidden=false;
+    refreshFolders(); filter(); await prepareGeometry(state); if(ticket!==generation)return; ui('workspace').hidden=false;
     ui('handshake').textContent='Verified '+match.name+' · '+state.rows.length+' tracked files indexed. Select a file to read its contents.';
   } catch(e) { if(ticket===generation)ui('handshake').textContent=e.message; }
-};
+}
+ui('carrier').onchange = () => openCarrier(ui('carrier').files[0]);
+const drop = ui('carrier-drop');
+for (const event of ['dragenter','dragover']) drop.addEventListener(event, e => {e.preventDefault(); drop.classList.add('drag-active');});
+drop.addEventListener('dragleave', () => drop.classList.remove('drag-active'));
+drop.addEventListener('drop', e => {
+  e.preventDefault();drop.classList.remove('drag-active');
+  const files=e.dataTransfer?.files;
+  if (!files || files.length!==1 || !files[0].name.toLowerCase().endsWith('.cgx')) {
+    ++generation;++geometryRevision;session=undefined;ui('workspace').hidden=true;ui('geometry').hidden=true;ui('handshake').textContent='Select exactly one .cgx carrier.';return;
+  }
+  ui('carrier').value='';openCarrier(files[0]);
+});
+ui('folder').onchange=()=>{if(!session)return;folder=ui('folder').value;refreshFolders();filter();};
+ui('folder-up').onclick=()=>{if(!session)return;folder=folder.split('/').slice(0,-1).join('/');refreshFolders();filter();};
 ui('query').oninput=filter; ui('members').onchange=describe;
 function save(blob,name) {
   const url=URL.createObjectURL(blob), link=document.createElement('a');

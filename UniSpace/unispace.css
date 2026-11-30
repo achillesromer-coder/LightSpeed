@@ -27,3 +27,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .filespace button {transition: background-color 120ms ease, border-color 120ms ease}
 }
+
+.carrier-drop{border:1px dashed currentColor;border-radius:12px;padding:1rem;margin:1rem 0}.carrier-drop.drag-active{outline:3px solid #489d89;outline-offset:3px}.folder-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.folder-controls select{max-width:100%;min-width:0}.folder-controls p{width:100%;margin:.25rem 0}
