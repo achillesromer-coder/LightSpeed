@@ -6,7 +6,7 @@
 import type { CgxGeneratedGuiPlan, CgxShellWorkspace } from "./cgxGeneratedGui";
 import {
   addSpatialObject, compileSpatialHomebase, createSpatialHomebase,
-  linkSpatialObjects, placeSpatialNode, spatialSnapshot, styleSpatialRoom,
+  linkSpatialObjects, placeSpatialNode, spatialSnapshot, styleSpatialRoom, projectSpatialObjectLens, type SpatialObjectLens,
   type SpatialHomebase, type SpatialNode, type SpatialRoom,
   type SpatialNodeKind, type SpatialTheme, type SpatialLight, SpatialHold,
   CGX_SPATIAL_COLUMNS, CGX_SPATIAL_ROWS
@@ -82,6 +82,7 @@ export function mountCgxImmersiveHomebase(
   let layout=createSpatialHomebase(sourcePlan);
   let roomId="home",selected:string|null=null,mode:ImmersiveMode="ar";
   let editing=true;
+  let objectLens:SpatialObjectLens="complete";
   // Browser camera is optional, opt-in and never a source of CGX identity.
   // No recording, screenshot, processing, geolocation or network upload.
   let cameraStream:MediaStream|null=null;
@@ -130,7 +131,7 @@ export function mountCgxImmersiveHomebase(
   const currentSelection=():SpatialNode|undefined=>layout.nodes.find(n=>n.id===selected&&n.room===roomId);
   const enter=(room:string):void=>{
     if(!layout.rooms.some(r=>r.id===room)){setNote("Room not present in this review layout");return;}
-    roomId=room;selected=null;render();
+    roomId=room;selected=null;objectLens="complete";render();
   };
   const move=(node:SpatialNode,x:number,y:number,w=node.w,h=node.h):void=>
     attempt(()=>placeSpatialNode(layout,node.id,x,y,w,h),"Node repositioned");
@@ -299,6 +300,17 @@ export function mountCgxImmersiveHomebase(
     if(selectedNode.workspace)actions.append(action("Open connected "+selectedNode.workspace,
       ()=>openWorkspace(selectedNode.workspace!)));
     inspector.append(actions);
+    const lensControls=element("div","ls-spatial-modes");
+    lensControls.setAttribute("role","group");lensControls.setAttribute("aria-label","Local object view");
+    const projection=projectSpatialObjectLens(layout,roomId,selectedNode.id,objectLens);
+    for(const [value,title] of [["complete","Complete"],["pull","Pull"],["slice","Slice"]] as const){
+      const b=action(title,()=>{objectLens=value;render();inspector.querySelector<HTMLButtonElement>("[data-object-lens="+value+"]")?.focus();});
+      b.dataset.objectLens=value;b.setAttribute("aria-pressed",String(projection.lens===value));
+      lensControls.append(b);
+    }
+    inspector.append(element("p","ls-spatial-kicker","Local object view"),lensControls,
+      element("p","ls-spatial-caption",projection.lens==="complete"?"All local room objects.":projection.lens==="pull"?"Selected object and directly related local neighbours.":"Objects on the selected presentation layer."),
+      element("p","ls-spatial-caption",projection.visible.length+" visible · "+projection.related.length+" incident links · preview only, no source hydration."));
     const editors=element("div","ls-spatial-coordinate-edit");
     const props=["x","y","w","h"] as const;
     const inputs=props.map(k=>{
@@ -333,14 +345,16 @@ export function mountCgxImmersiveHomebase(
     if(cameraStream&&mode==="ar")stage.append(cameraView);
     const room=currentRoom();
     stage.dataset.spatialTheme=room.theme;stage.dataset.spatialLight=room.light;
-    stage.append(drawSpatialRelations(layout,roomId));
-    const current=layout.nodes.filter(n=>n.room===roomId);
+    const projection=projectSpatialObjectLens(layout,roomId,selected,objectLens);
+    stage.append(drawSpatialRelations({...layout,links:projection.links},roomId));
+    const current=projection.visible;
     const createNode=(node:SpatialNode):void=>{
       const button=document.createElement("button");
       button.type="button";button.className="ls-spatial-object";
       button.dataset.spatialKind=node.kind;
       button.dataset.spatialLayer=node.layer;
       button.dataset.selected=String(selected===node.id);
+      button.setAttribute("aria-pressed",String(selected===node.id));
       button.style.left=(node.x/CGX_SPATIAL_COLUMNS*100)+"%";
       button.style.top=(node.y/CGX_SPATIAL_ROWS*100)+"%";
       button.style.width=(node.w/CGX_SPATIAL_COLUMNS*100)+"%";

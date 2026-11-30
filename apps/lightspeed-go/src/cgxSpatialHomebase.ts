@@ -255,3 +255,25 @@ export function createSpatialHomebase(plan:CgxGeneratedGuiPlan):SpatialHomebase{
       {id:"relation-world-profile",from:"game-hub",to:"profile-base",kind:"related"},
     ],authority:"LOCAL_PRESENTATION_ONLY"});
 }
+
+/** View modes project already-present layout metadata only, never source bytes. */
+export type SpatialObjectLens = "complete" | "pull" | "slice";
+export function projectSpatialObjectLens(input: SpatialHomebase, roomId: string, selectedId: string | null, lens: SpatialObjectLens) {
+  const layout = compileSpatialHomebase(input);
+  if (!layout.rooms.some(r => r.id === roomId)) return fail("SPATIAL_ROOM_SCOPE_HOLD");
+  if (!["complete","pull","slice"].includes(lens)) return fail("SPATIAL_LENS_HOLD");
+  const current = layout.nodes.filter(n => n.room === roomId);
+  const selected = current.find(n => n.id === selectedId);
+  const effectiveLens: SpatialObjectLens = selected ? lens : "complete";
+  const related = selected ? layout.links.filter(l => l.from === selected.id || l.to === selected.id) : [];
+  const relatedIds = new Set(related.map(l => l.from === selected?.id ? l.to : l.from));
+  const visible = current.filter(n => effectiveLens === "complete" ||
+    (effectiveLens === "pull" && (n.id === selected?.id || relatedIds.has(n.id))) ||
+    (effectiveLens === "slice" && n.layer === selected?.layer));
+  const visibleIds = new Set(visible.map(n => n.id));
+  return {
+    lens: effectiveLens, visible, related,
+    links: layout.links.filter(l => visibleIds.has(l.from) && visibleIds.has(l.to)),
+    authority: "LOCAL_PRESENTATION_ONLY" as const
+  };
+}

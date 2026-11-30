@@ -5,7 +5,7 @@ import {
   CGX_SPATIAL_SCHEMA, CGX_SPATIAL_ROOT, CGX_SPATIAL_COLUMNS, CGX_SPATIAL_ROWS,
   compileSpatialHomebase,createSpatialHomebase,spatialSnapshot,
   placeSpatialNode,styleSpatialRoom,addSpatialObject,linkSpatialObjects,
-  SpatialHold
+  SpatialHold,projectSpatialObjectLens
 } from "./cgxSpatialHomebase";
 
 const seed=()=>createSpatialHomebase(compileCgxGeneratedGui(source));
@@ -141,5 +141,30 @@ describe("CGX single-root top-down home-base geometry and microclimate views",()
     const v=seed();
     expect(v.nodes.filter(n=>n.kind==="facet").map(n=>n.workspace)).toEqual([
       "filespace","sources","activity","objects","command"]);
+  });
+});
+describe("Local Complete / Pull / Slice object view",()=>{
+  it("complete preserves the entire room without changing the source",()=>{
+    const v=seed(),before=spatialSnapshot(v);
+    const p=projectSpatialObjectLens(v,"home","grex-eco","complete");
+    expect(p.visible).toEqual(v.nodes.filter(n=>n.room==="home"));
+    expect(p.authority).toBe("LOCAL_PRESENTATION_ONLY");
+    expect(spatialSnapshot(v)).toBe(before);
+  });
+  it("pull shows only the selected object and incident in-room neighbours",()=>{
+    const v=seed(),p=projectSpatialObjectLens(v,"home","grex-eco","pull");
+    expect(p.visible.some(n=>n.id==="grex-eco")).toBe(true);
+    expect(p.visible.every(n=>n.room==="home"&&(n.id==="grex-eco"||p.related.some(l=>l.from===n.id||l.to===n.id)))).toBe(true);
+    expect(p.links.every(l=>p.visible.some(n=>n.id===l.from)&&p.visible.some(n=>n.id===l.to))).toBe(true);
+  });
+  it("slice keeps only the selected layer",()=>{
+    const v=clone(),n=v.nodes[0];v.nodes.push({...n,id:"annotation-overlay",kind:"object",layer:"overlay",facet:null,workspace:null,sourceRef:null});
+    const p=projectSpatialObjectLens(compileSpatialHomebase(v),"home","annotation-overlay","slice");
+    expect(p.visible.map(n=>n.id)).toEqual(["annotation-overlay"]);
+  });
+  it("falls back to complete when selection is absent or belongs to another room",()=>{
+    for(const id of [null,"missing","eco-evidence"])
+      expect(projectSpatialObjectLens(seed(),"home",id,"pull").lens).toBe("complete");
+    expect(()=>projectSpatialObjectLens(seed(),"missing",null,"complete")).toThrow("SPATIAL_ROOM_SCOPE_HOLD");
   });
 });
