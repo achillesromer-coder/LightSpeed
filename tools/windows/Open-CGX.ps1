@@ -13,6 +13,25 @@ if($CarrierPath){
     $full=[IO.Path]::GetFullPath($CarrierPath)
     if([IO.Path]::GetExtension($full) -ine '.cgx'){throw 'Only .cgx carrier selections accepted.'}
     if(-not(Test-Path -LiteralPath $full -PathType Leaf)){throw 'CGX carrier file not found.'}
+    if($full -ieq 'C:\CGX\LOAD.cgx'){
+        $receiptRoot='C:\CGX\Cognigrex\Receipts'
+        $receipt=Get-ChildItem -LiteralPath $receiptRoot -File | Where-Object {$_.Name -match '^CGX_LOAD_(INTERNAL_PAYLOAD_CUSTODY|DIGITAL_OBJECTS|DRIVE_SOURCE_OBJECT_BINDING)_\d{8}\.json$'} | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        if(-not $receipt){throw 'No local LOAD custody receipt.'}
+        $pin=Get-Content -LiteralPath $receipt.FullName -Raw | ConvertFrom-Json
+        $python='D:\LightSpeed\Environment\Scripts\python.exe'
+        $resolver='D:\LightSpeed\App\lightspeed_runtime\cgx_object_context.py'
+        $out=Join-Path ([IO.Path]::GetTempPath()) ('UniSpace-LOAD-'+[guid]::NewGuid().ToString()+'.html')
+        try{
+            $result=& $python $resolver --render-local-load $full --expected-sha256 $pin.sha256 --output $out
+            if($LASTEXITCODE -ne 0){throw 'LOAD object view rejected the carrier.'}
+            $view=$result | ConvertFrom-Json
+            if(-not $view.ok -or $view.state_id -ne $pin.state_id -or $view.object_id -ne $pin.object_id){throw 'LOAD receipt identity mismatch.'}
+            if($Probe -or $NoBrowser){Remove-Item -LiteralPath $out; $view | Add-Member -NotePropertyName browser_opened -NotePropertyValue $false -Force}
+            else{Start-Process -FilePath $out | Out-Null; $view | Add-Member -NotePropertyName browser_open_requested -NotePropertyValue $true -Force}
+            $view | ConvertTo-Json -Depth 5
+            return
+        }catch{if(Test-Path -LiteralPath $out){Remove-Item -LiteralPath $out};throw}
+    }
     $reviewRoot='C:\CGX\Cognigrex\State\Review'
     $head=Get-Content -LiteralPath (Join-Path $reviewRoot 'CGX_CURRENT_HANDOFF_LATEST.json') -Raw | ConvertFrom-Json
     $index=[IO.Path]::GetFullPath([string]$head.versioned_current)

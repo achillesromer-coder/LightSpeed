@@ -429,3 +429,78 @@ def evaluate_digital_mesh_object(obj: dict[str, Any], operation: str) -> Any:
     if operation == "face_count":
         return len(f)
     raise CGXObjectContextError("unsupported geometric operation")
+
+
+def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict[str, Any]:
+    """Render the actual local object bodies in a network-disabled browser document."""
+    import base64, html, zipfile, math
+    if not re.fullmatch(r"[0-9a-f]{64}",expected_sha256):
+        raise CGXObjectContextError("expected carrier digest required")
+    cards=[]
+    with carrier.open("rb") as f:
+        if hashlib.file_digest(f,"sha256").hexdigest()!=expected_sha256:
+            raise CGXObjectContextError("carrier digest mismatch")
+        f.seek(0)
+        with zipfile.ZipFile(f) as z:
+            if len(z.namelist())!=len(set(z.namelist())):
+                raise CGXObjectContextError("duplicate archive member")
+            def read(path,limit=32*1024*1024):
+                if z.getinfo(path).file_size>limit: raise CGXObjectContextError("member exceeds read budget")
+                return z.read(path)
+            boot=json.loads(read("cgx/bootstrap.json"))
+            manifest=json.loads(read("cgx/manifest.json"))
+            pins={x["path"]:x for x in manifest["files"]}
+            if len(pins)!=len(manifest["files"]): raise CGXObjectContextError("duplicate manifest path")
+            def checked(path):
+                b=read(path)
+                if hashlib.sha256(b).hexdigest()!=pins[path]["sha256"] or len(b)!=pins[path]["size_bytes"]:
+                    raise CGXObjectContextError("manifest member mismatch")
+                return b
+            index=json.loads(checked("library/semantic_objects.json"))["objects"]
+            if not index or len(index)>512 or len({x["object_id"] for x in index})!=len(index):
+                raise CGXObjectContextError("invalid object catalogue")
+            for item in index:
+                raw=checked(item["path"]); obj=json.loads(raw)
+                if hashlib.sha256(raw).hexdigest()!=item["sha256"] or obj["object_id"]!=item["object_id"]:
+                    raise CGXObjectContextError("object pin mismatch")
+                values={op:evaluate_digital_mesh_object(obj,op) for op in obj["functions"]}
+                if any(v!=obj["data"][op] for op,v in values.items()): raise CGXObjectContextError("geometry query mismatch")
+                previews=[x for x in obj["facets"] if x["role"]=="preview"]
+                if len(previews)!=1: raise CGXObjectContextError("preview missing or ambiguous")
+                preview=previews[0]; h=preview["sha256"]; path="store/blobs/"+h[:2]+"/"+h
+                if not re.fullmatch(r"[0-9a-f]{64}",h) or path!=preview["internal_payload"]: raise CGXObjectContextError("invalid preview path")
+                b=read(path,16*1024*1024)
+                if len(b)!=preview["bytes"] or hashlib.sha256(b).hexdigest()!=h or not b.startswith(b"\x89PNG\r\n\x1a\n"): raise CGXObjectContextError("preview mismatch")
+                cards.append({"object":obj,"preview":"data:image/png;base64,"+base64.b64encode(b).decode("ascii")})
+    data=json.dumps(cards,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    state=html.escape(str(boot["state_id"])); ident=html.escape(str(boot["object_id"]))
+    page="""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>UniSpace | LOAD objects</title><style>body{background:#101917;color:#dcebe5;font:16px system-ui;margin:0}main{max-width:1100px;margin:auto;padding:24px}small,p{color:#b2c9bf}select,button{background:#20372f;color:#e5fff1;border:1px solid #608576;border-radius:6px;padding:8px;margin:4px}canvas,img{width:100%;max-width:640px;background:#0a1410;border:1px solid #415d51;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto}section{border-top:1px solid #415d51;padding:16px 0}.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}</style>
+<main><small>UNISPACE / LOCAL LOAD / VERIFIED CARRIER BYTES</small><h1>ObjectSpace</h1><p>STATE """+state+""" / """+ident+"""</p><p>Digital interaction proxies; not physical qualification or distributed mint.</p>
+<label for="select">Select object</label><select id="select"></select><h2 id="name"></h2><div class="split"><div><canvas id="view" width="640" height="420"></canvas><p><button id="left">Rotate left</button><button id="right">Rotate right</button></p></div><img id="preview" alt="Verified original preview"></div>
+<section><h3>Execute geometry query</h3><div id="ops"></div><pre id="result" aria-live="polite"></pre></section><section><h3>Internal design data</h3><p id="source"></p><details><summary>Inspect object body and workbook cells</summary><pre id="body"></pre></details></section></main>
+<script id="objects" type="application/json">"""+data+"""</script><script>
+'use strict';const rows=JSON.parse(document.getElementById('objects').textContent),$=id=>document.getElementById(id);
+let angle=.5;const select=$('select');rows.forEach((r,i)=>select.add(new Option(r.object.twin_id||r.object.object_id,String(i))));
+function active(){return rows[Number(select.value)]}
+function range(v,i){let lo=Infinity,hi=-Infinity;for(const p of v){lo=Math.min(lo,p[i]);hi=Math.max(hi,p[i])}return [lo,hi]}
+function draw(){const g=active().object.geometry,v=g.vertices,f=g.faces,ctx=$('view').getContext('2d');ctx.clearRect(0,0,640,420);
+const points=v.map(([x,y,z])=>[x*Math.cos(angle)+z*Math.sin(angle),.3*x+.85*y-.3*z]);const bounds=[0,1].map(i=>range(points,i));const extent=Math.max(bounds[0][1]-bounds[0][0],bounds[1][1]-bounds[1][0],1e-12),scale=380/extent;
+ctx.strokeStyle='#71d7a6';for(const face of f){ctx.beginPath();face.forEach((i,j)=>{const p=points[i],x=320+(p[0]-(bounds[0][0]+bounds[0][1])/2)*scale,y=210-(p[1]-(bounds[1][0]+bounds[1][1])/2)*scale;j?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.stroke()}}
+function compute(op){const g=active().object.geometry;if(op==='vertex_count')return g.vertices.length;if(op==='face_count')return g.faces.length;if(op==='bounds')return [0,1,2].map(i=>range(g.vertices,i));throw Error('Unsupported operation')}
+function show(){const r=active(),o=r.object;$('name').textContent=o.object_id;$('preview').src=r.preview;$('source').textContent=o.source_data.state+' / '+(o.source_data.workbook_cells?.length||0)+' structured sheets / '+o.geometry.units;$('body').textContent=JSON.stringify(o,null,2);$('ops').replaceChildren();for(const op of o.functions){const b=document.createElement('button');b.textContent=op;b.onclick=()=>{$('result').textContent=JSON.stringify(compute(op),null,2)};$('ops').append(b)}$('result').textContent=JSON.stringify(compute('bounds'));draw()}
+select.onchange=show;$('left').onclick=()=>{angle-=.2;draw()};$('right').onclick=()=>{angle+=.2;draw()};show();
+</script></html>"""
+    output.write_text(page,encoding="utf-8")
+    return {"ok":True,"state_id":boot["state_id"],"object_id":boot["object_id"],"objects":len(cards),"visuals_verified":len(cards),"output":str(output),"native_admitted":False,"offline_view":True}
+
+
+if __name__=="__main__":
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--render-local-load",type=Path,required=True)
+    parser.add_argument("--expected-sha256",required=True)
+    parser.add_argument("--output",type=Path,required=True)
+    args=parser.parse_args()
+    print(json.dumps(render_local_load(args.render_local_load,args.expected_sha256,args.output)))
