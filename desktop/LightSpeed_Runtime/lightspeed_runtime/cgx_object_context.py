@@ -343,3 +343,89 @@ def resolve_scoped_twin_context(twin_id,*,task_id,scope_revision,expected_index_
 
 __all__ = ["CGXObjectContextError", "resolve_object_context",
            "twin_source_review_index","resolve_scoped_twin_context"]
+
+
+def read_internal_load_payload(carrier: Path, digest: str, *, max_bytes: int = 64 * 1024 * 1024) -> bytes:
+    """Read exact internal LOAD content for a trusted local caller; no external fallback.
+    This is not an authentication, rights, public API or native admission boundary.
+    """
+    import zipfile
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise CGXObjectContextError("invalid payload digest")
+    if type(max_bytes) is not int or max_bytes < 1:
+        raise CGXObjectContextError("invalid read budget")
+    name = "library/content_objects.json"
+    member = "store/blobs/" + digest[:2] + "/" + digest
+    with zipfile.ZipFile(carrier) as z:
+        if z.namelist().count(name) != 1 or z.namelist().count(member) != 1:
+            raise CGXObjectContextError("internal index or payload missing or ambiguous")
+        if z.getinfo(name).file_size > 32 * 1024 * 1024:
+            raise CGXObjectContextError("internal index exceeds read budget")
+        index = z.read(name)
+        manifest = json.loads(z.read("cgx/manifest.json"))
+        pins = [x for x in manifest["files"] if x["path"] == name]
+        if len(pins) != 1 or pins[0]["sha256"] != hashlib.sha256(index).hexdigest():
+            raise CGXObjectContextError("internal index digest mismatch")
+        rows = [x for x in json.loads(index)["objects"] if x["content_sha256"] == digest]
+        if len(rows) != 1 or rows[0].get("internal_payload") != member:
+            raise CGXObjectContextError("payload not uniquely bound by internal index")
+        size = rows[0]["bytes"]
+        if type(size) is not int or size < 0 or size > max_bytes or z.getinfo(member).file_size != size:
+            raise CGXObjectContextError("payload size mismatch or read budget exceeded")
+        data = z.read(member)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+            raise CGXObjectContextError("internal payload digest mismatch")
+        return data
+
+
+def construct_digital_mesh_object(identity: str, raw: bytes, expected_digest: str, *, units: str) -> dict[str, Any]:
+    """Construct a digital mesh object from actual OBJ data, not a physical qualification."""
+    import math
+    if not identity or not units or hashlib.sha256(raw).hexdigest() != expected_digest:
+        raise CGXObjectContextError("identity, units or source digest mismatch")
+    vertices, faces = [], []
+    for line in raw.decode("utf-8-sig").splitlines():
+        parts = line.split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        if parts[0] == "v":
+            if len(parts) != 4:
+                raise CGXObjectContextError("unsupported vertex layout")
+            point = [float(v) for v in parts[1:]]
+            if not all(math.isfinite(v) for v in point):
+                raise CGXObjectContextError("non-finite vertex")
+            vertices.append(point)
+        elif parts[0] == "f":
+            face = []
+            for token in parts[1:]:
+                i = int(token.split("/")[0])
+                if i == 0:
+                    raise CGXObjectContextError("invalid face index")
+                face.append(i - 1 if i > 0 else len(vertices) + i)
+            if len(face) < 3:
+                raise CGXObjectContextError("invalid face")
+            faces.append(face)
+    if not vertices or not faces or any(i < 0 or i >= len(vertices) for f in faces for i in f):
+        raise CGXObjectContextError("empty or invalid mesh")
+    bounds = [[min(v[i] for v in vertices), max(v[i] for v in vertices)] for i in range(3)]
+    return {"schema": "CGX-DIGITAL-MESH-OBJECT/1", "object_id": identity,
+            "geometry": {"vertices": vertices, "faces": faces, "units": units},
+            "data": {"bounds": bounds, "vertex_count": len(vertices), "face_count": len(faces)},
+            "functions": ["bounds", "vertex_count", "face_count"],
+            "source_sha256": expected_digest, "representation_class": "INTERACTION_PROXY",
+            "physical_qualification": False, "native_admission": False}
+
+
+def evaluate_digital_mesh_object(obj: dict[str, Any], operation: str) -> Any:
+    """Execute a supported geometric query from stored geometry, not cached metadata."""
+    if obj.get("schema") != "CGX-DIGITAL-MESH-OBJECT/1":
+        raise CGXObjectContextError("unsupported object schema")
+    g = obj["geometry"]
+    v, f = g["vertices"], g["faces"]
+    if operation == "bounds":
+        return [[min(p[i] for p in v), max(p[i] for p in v)] for i in range(3)]
+    if operation == "vertex_count":
+        return len(v)
+    if operation == "face_count":
+        return len(f)
+    raise CGXObjectContextError("unsupported geometric operation")
