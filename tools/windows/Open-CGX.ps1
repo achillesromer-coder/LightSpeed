@@ -9,23 +9,50 @@ $selectedGrex=$null
 $stateId=$null
 $carrierHash=$null
 $carrierBytes=$null
+# Select by actual bytes and embedded identity, never by receipt modification time.
+function Resolve-LocalCarrierReceipt([string]$Path,[string]$NamePattern){
+    $digest=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $receiptRoot='C:\CGX\Cognigrex\Receipts'
+    $matches=@(Get-ChildItem -LiteralPath $receiptRoot -File | Where-Object {$_.Name -match $NamePattern} | ForEach-Object {
+        try {
+            $item=Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+            if($item.PSObject.Properties['sha256'] -and [string]$item.sha256 -ieq $digest -and
+               $item.PSObject.Properties['object_id'] -and [string]$item.object_id -match '^cgx:[A-Za-z0-9:._-]+$' -and
+               $item.PSObject.Properties['state_id'] -and [string]$item.state_id -match '^S[0-9]{1,8}$' -and
+               $item.PSObject.Properties['dbr_root'] -and [string]$item.dbr_root -match '^[0-9a-fA-F]{64}$'){
+                $item
+            }
+        }catch{ # Unreadable or malformed receipts cannot supply a pin.
+        }
+    })
+    if($matches.Count -eq 0){throw 'No local custody receipt matches the selected carrier bytes.'}
+    $identities=@($matches | ForEach-Object { ([string]$_.object_id)+'|'+([string]$_.state_id)+'|'+([string]$_.dbr_root).ToLowerInvariant() } | Select-Object -Unique)
+    if($identities.Count -ne 1){throw 'Conflicting custody receipts for identical bytes.'}
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive=[IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $entries=@($archive.Entries | Where-Object {$_.FullName -ceq 'cgx/bootstrap.json'})
+        if($entries.Count -ne 1 -or $entries[0].Length -gt 65536){throw 'Invalid carrier bootstrap.'}
+        $reader=[IO.StreamReader]::new($entries[0].Open())
+        try{$boot=$reader.ReadToEnd() | ConvertFrom-Json}finally{$reader.Dispose()}
+        $pin=$matches[0]
+        if($boot.object_id -cne $pin.object_id -or $boot.state_id -cne $pin.state_id -or $boot.dbr_root -ine $pin.dbr_root){throw 'Custody receipt bootstrap identity mismatch.'}
+    }finally{$archive.Dispose()}
+    if($Path -ieq 'C:\CGX\LOAD.Lite.cgx' -and (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ine $digest){throw 'LOAD Lite changed during receipt verification.'}
+    return $pin
+}
 if($CarrierPath){
     $full=[IO.Path]::GetFullPath($CarrierPath)
     if([IO.Path]::GetExtension($full) -ine '.cgx'){throw 'Only .cgx carrier selections accepted.'}
     if(-not(Test-Path -LiteralPath $full -PathType Leaf)){throw 'CGX carrier file not found.'}
     $entryBootstrap=$null
     if($full -ieq 'C:\CGX\LOAD.Lite.cgx'){
-        $liteReceipt='C:\CGX\Cognigrex\Receipts\CGX_LOAD_LITE_HYDRATION3_MINT_20261130.json'
-        $lite=Get-Content -LiteralPath $liteReceipt -Raw | ConvertFrom-Json
-        if((Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -ine $lite.sha256){throw 'LOAD Lite bootstrap digest mismatch.'}
+        $lite=Resolve-LocalCarrierReceipt $full '^CGX_LOAD(?:_LITE|\.LITE)_(HYDRATION[1-3]_MINT|OBJECT_MINT_BATCH)_\d{8}(?:_\d{4})?\.json$'
         $entryBootstrap=[pscustomobject]@{object_id=$lite.object_id;state_id=$lite.state_id;dbr_root=$lite.dbr_root;sha256=$lite.sha256;role='bootstrap_projection'}
         $full='C:\CGX\LOAD.cgx'
     }
     if($full -ieq 'C:\CGX\LOAD.cgx'){
-        $receiptRoot='C:\CGX\Cognigrex\Receipts'
-        $receipt=Get-ChildItem -LiteralPath $receiptRoot -File | Where-Object {$_.Name -match '^CGX_LOAD_(INTERNAL_PAYLOAD_CUSTODY|DIGITAL_OBJECTS|DRIVE_SOURCE_OBJECT_BINDING|DRIVE_CELL_SNAPSHOT_BINDING|COMPONENT_ATLAS_BINDING|CAD_SOURCE_BINDING|OBJECT_MINT_BATCH)_\d{8}(?:_\d{4})?\.json$'} | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-        if(-not $receipt){throw 'No local LOAD custody receipt.'}
-        $pin=Get-Content -LiteralPath $receipt.FullName -Raw | ConvertFrom-Json
+        $pin=Resolve-LocalCarrierReceipt $full '^CGX_LOAD_(INTERNAL_PAYLOAD_CUSTODY|DIGITAL_OBJECTS|DRIVE_SOURCE_OBJECT_BINDING|DRIVE_CELL_SNAPSHOT_BINDING|COMPONENT_ATLAS_BINDING|CAD_SOURCE_BINDING|OBJECT_MINT_BATCH)_\d{8}(?:_\d{4})?\.json$'
         $python='D:\LightSpeed\Environment\Scripts\python.exe'
         $resolver='D:\LightSpeed\App\lightspeed_runtime\cgx_object_context.py'
         $out=Join-Path ([IO.Path]::GetTempPath()) ('UniSpace-LOAD-'+[guid]::NewGuid().ToString()+'.html')
