@@ -191,7 +191,11 @@ def test_parent_cgx_registry_relationships_source_complete():
     assert result["parent_semantic_object_id"] == "cgx:root:cognigrex"
     assert result["child_domain_count"] == 3
     assert result["child_registry_count"] == 9
-    assert result["shared_contract_count"] == 48
+    assert result["shared_contract_count"] == 49
+    assert any(x["id"] == "intersol_site_community_profile"
+               and x["path"] == "cgx/domain_templates/intersol_site_community_profile_contract.json"
+               and x["state"] == "OBSERVED_SOURCE_BYTES"
+               for x in result["shared_contracts"])
     assert not result["missing_source_paths"]
     assert {x["domain"] for x in result["children"]} == {"romer", "eco", "emassc"}
     assert result["nested_lightspeed"] == {
