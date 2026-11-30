@@ -15,7 +15,7 @@ if($CarrierPath){
     if(-not(Test-Path -LiteralPath $full -PathType Leaf)){throw 'CGX carrier file not found.'}
     if($full -ieq 'C:\CGX\LOAD.cgx'){
         $receiptRoot='C:\CGX\Cognigrex\Receipts'
-        $receipt=Get-ChildItem -LiteralPath $receiptRoot -File | Where-Object {$_.Name -match '^CGX_LOAD_(INTERNAL_PAYLOAD_CUSTODY|DIGITAL_OBJECTS|DRIVE_SOURCE_OBJECT_BINDING)_\d{8}\.json$'} | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        $receipt=Get-ChildItem -LiteralPath $receiptRoot -File | Where-Object {$_.Name -match '^CGX_LOAD_(INTERNAL_PAYLOAD_CUSTODY|DIGITAL_OBJECTS|DRIVE_SOURCE_OBJECT_BINDING|DRIVE_CELL_SNAPSHOT_BINDING)_\d{8}\.json$'} | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
         if(-not $receipt){throw 'No local LOAD custody receipt.'}
         $pin=Get-Content -LiteralPath $receipt.FullName -Raw | ConvertFrom-Json
         $python='D:\LightSpeed\Environment\Scripts\python.exe'
