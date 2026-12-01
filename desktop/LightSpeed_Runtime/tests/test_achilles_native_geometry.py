@@ -93,3 +93,46 @@ for a,b in sorted(g.edges):
     if a<b:setattr(NativeGeometryTests,"test_direction_"+a+"_"+b,direction_case(a,b))
 for i,votes in enumerate(itertools.product(("yes","no","maybe"),repeat=3)):
     setattr(NativeGeometryTests,"test_ternary_"+str(i),ternary_case(votes))
+
+class ReciprocalEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        from lightspeed_runtime.achilles.native_geometry import reciprocal_evidence_review
+        self.run_review=reciprocal_evidence_review
+        self.identity="cgx:local:fixture"
+        self.evidence={"ref":"fixture:1","source_sha256":"a"*64}
+    def assess(self,p):
+        return {"centre":p["centre"],"evidence_sha256":p["evidence_sha256"],"vote":"yes","reasons":["fixture"]}
+    def test_exact_views_rotation(self):
+        a=self.run_review(self.identity,self.evidence,self.assess)
+        b=self.run_review(self.identity,self.evidence,self.assess,order=("A3","A1","A2"))
+        self.assertEqual(a,b)
+        self.assertEqual(a["review"]["views"]["A2"],{"Me":"A2","Myself":"A3","I":"A1"})
+        self.assertTrue(a["review"]["complete"])
+        self.assertFalse(a["review"]["execution_authorized"])
+        self.assertFalse(a["review"]["independent_peer_verified"])
+    def test_dissent_preserved(self):
+        def assess(p):return self.assess(p)|{"vote":"no" if p["centre"]=="A2" else "yes"}
+        a=self.run_review(self.identity,self.evidence,assess)["review"]
+        self.assertEqual(a["reconciliation"],"maybe")
+        self.assertEqual(a["assessments"]["A2"]["assessment"]["vote"],"no")
+    def test_wrong_binding_holds(self):
+        a=self.run_review(self.identity,self.evidence,lambda p:self.assess(p)|{"evidence_sha256":"b"*64})["review"]
+        self.assertFalse(a["complete"]);self.assertEqual(a["reconciliation"],"maybe")
+    def test_no_retry_on_unknown(self):
+        calls=[]
+        def assess(p):
+            calls.append(p["centre"]);raise TimeoutError()
+        a=self.run_review(self.identity,self.evidence,assess)["review"]
+        self.assertEqual(calls,["A1"]);self.assertFalse(a["complete"])
+    def test_resource_hold(self):
+        a=self.run_review(self.identity,self.evidence,self.assess,may_continue=lambda:False)["review"]
+        self.assertEqual(a["assessments"],{});self.assertFalse(a["complete"])
+    def test_packet_mutation_isolated(self):
+        seen=[]
+        def assess(p):
+            seen.append(dict(p["evidence"]));p["evidence"]["ref"]="changed";return self.assess(p)
+        self.run_review(self.identity,self.evidence,assess)
+        self.assertEqual(seen,[self.evidence]*3)
+    def test_invalid_identity_or_budget(self):
+        for identity,evidence in (("other",self.evidence),(self.identity,{"x":"x"*17000})):
+            with self.assertRaises(ValueError):self.run_review(identity,evidence,self.assess)
