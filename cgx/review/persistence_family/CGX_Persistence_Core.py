@@ -190,7 +190,7 @@ class FamilyStore:
   except Exception:
    self.db.execute('ROLLBACK');raise
   return {'sha256':h,'size':len(raw),'source':rel,'rights':rights,'reversible':store_bytes or (existing is not None and existing[1] is not None),'content_granted':bool(store_bytes),'semantic_chars':len(text),'status':'INDEXED_REVIEW_NOT_CANONICAL','receipt':receipt}
- def _restore(self,h:str,out:Path,*,role:str|None=None)->dict:
+ def _restore(self,h:str,out:Path|str,*,role:str|None=None)->dict:
   # Source review export is confined to a private recovery tree. This is NOT
   # native Windows ACL/lease authentication and must not be exposed as HTTP.
   if not re.fullmatch(r'[0-9a-f]{64}',h):raise ValueError('invalid sha')
@@ -207,15 +207,22 @@ class FamilyStore:
   # Native ACL, handle-based race protection and issuer checks are still HOLD.
   with out.open('xb') as f:f.write(raw)
   return {'restored':str(out),'sha256':h,'verified':True,'scope':'EXACT_BYTES_ONLY_NO_NTFS_ACL_ADS_OWNER'}
- def restore(self,h:str,out:Path)->dict:
+ def restore(self,h:str,out:Path|str)->dict:
   """Owner-review recovery, relative to <state>/restores/owner-review only."""
   return self._restore(h,out)
- def _restore_destination(self,out:Path,*,role:str|None)->Path:
+ def _restore_destination(self,out:Path|str,*,role:str|None)->Path:
   """Never export into arbitrary host locations or through directory links."""
-  value=str(out);relative=Path(out)
-  if (not value or value=='.' or relative.is_absolute() or not relative.parts
+  # Raw strings retain portable slash-relative spelling. Native Path values
+  # already normalise separators; reject anchors before portable projection.
+  if isinstance(out,Path):
+   if out.anchor:raise PermissionError('anchored native restore path denied')
+   value=out.as_posix()
+  elif isinstance(out,str):value=out
+  else:raise TypeError('restore output must be text or Path')
+  relative=Path(value)
+  if (not value or value=='.' or value.startswith('/') or relative.anchor or not relative.parts
       or '\\' in value or ':' in value or '\x00' in value
-      or any(part in ('..','.') for part in relative.parts)):
+      or any(part in ('..','.','') for part in value.split('/'))):
    raise PermissionError('restore requires a relative path beneath the private recovery root')
   reserved={'CON','PRN','AUX','NUL'}|{f'COM{i}' for i in range(1,10)}|{f'LPT{i}' for i in range(1,10)}
   for part in relative.parts:
@@ -258,7 +265,7 @@ class FamilyStore:
   sql+=' ORDER BY path,rights,content_granted'
   return [{'path':p,'rights':r,'agent':agent,'content_granted':bool(granted)}
           for p,r,granted in self.db.execute(sql,(h,agent))]
- def restore_for_agent(self,agent:str,h:str,out:Path)->dict:
+ def restore_for_agent(self,agent:str,h:str,out:Path|str)->dict:
   """Role-filtered local CLI restoration; never a native authorisation."""
   if not self.occurrences_for_agent(agent,h,content_only=True):
    raise PermissionError('source bytes not explicitly ingested by this specialist; hash-only observation grants no content access')
@@ -334,7 +341,7 @@ def role_main(agent:str,argv=None):
  sub=parser.add_subparsers(dest='command',required=True)
  sub.add_parser('status');sub.add_parser('verify');sub.add_parser('proposals');sub.add_parser('capabilities')
  p=sub.add_parser('ingest');p.add_argument('path',type=Path);p.add_argument('--root',type=Path);p.add_argument('--rights',default='owner-private',choices=['owner-private','review-only','public-licence-verified']);p.add_argument('--metadata-only',action='store_true')
- p=sub.add_parser('restore');p.add_argument('sha');p.add_argument('output',type=Path)
+ p=sub.add_parser('restore');p.add_argument('sha');p.add_argument('output')
  p=sub.add_parser('query');p.add_argument('text',nargs='+')
  p=sub.add_parser('propose');p.add_argument('kind',choices=['observation','hypothesis','correction','integration','training-example','approval-request','qualified-facet']);p.add_argument('json_file',type=Path);p.add_argument('--source-sha')
  p=sub.add_parser('run');p.add_argument('--once',action='store_true');p.add_argument('--interval',type=float,default=60);p.add_argument('--watch',type=Path,help='Explicit single owner-approved folder to re-index bounded files')
