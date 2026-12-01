@@ -206,3 +206,68 @@ def reciprocal_evidence_review(identity, evidence, assess, *, may_continue=lambd
           "reconciliation":decision,"independent_peer_verified":False,
           "execution_authorized":False,"native_admitted":False}
     return {"review":body,"sha256":digest(body)}
+
+
+def experience_expectation(identity, ref, evidence_sha256, observation_class, prior=None):
+    """A bounded prediction before a new review; no prior is an explicit unknown."""
+    import re
+    require(type(identity) is str and re.fullmatch(r"cgx:[A-Za-z0-9_.:-]{1,120}",identity) is not None,"identity")
+    require(type(ref) is str and 0<len(ref)<=256 and type(evidence_sha256) is str and re.fullmatch(r"[0-9a-f]{64}",evidence_sha256),"evidence binding")
+    require(type(observation_class) is str and 0<len(observation_class)<=256,"observation class")
+    if prior is not None:
+        require(type(prior) is dict and set(prior)=={"body","sha256"} and digest(prior["body"])==prior["sha256"],"prior integrity")
+        require(prior["body"]["identity"]==identity and prior["body"]["ref"]!=ref,"prior identity")
+    comparable=prior is not None and prior["body"]["observation_class"]==observation_class and prior["body"]["observation"]["complete"] is True
+    body={"identity":identity,"ref":ref,"evidence_sha256":evidence_sha256,"observation_class":observation_class,
+          "prior_sha256":prior["sha256"] if prior else None,
+          "predicted_reconciliation":prior["body"]["observation"]["reconciliation"] if comparable else None,
+          "basis":"prior_comparable_observation" if comparable else "no_comparable_prior",
+          "execution_authorized":False}
+    return {"body":body,"sha256":digest(body)}
+
+
+def experiential_observation(identity, ref, original_receipt_sha256, reciprocal, *, observation_class, observed_utc, prior=None, expectation=None):
+    """Hash-bound experience of the review outcome, not an invented action or causal proof.
+
+    Historical outcomes may be retained without a prediction; new predictions
+    must already be stored before dispatch by the resident coordinator.
+    """
+    from datetime import datetime
+    require(type(reciprocal) is dict and set(reciprocal)=={"review","sha256"} and digest(reciprocal["review"])==reciprocal["sha256"],"reciprocal integrity")
+    review=reciprocal["review"]
+    require(review["parent_identity"]==identity and review["execution_authorized"] is False and review["native_admitted"] is False,"review identity/authority")
+    require(type(review["complete"]) is bool and review["reconciliation"] in ("yes","no","maybe"),"review outcome")
+    parsed=datetime.fromisoformat(observed_utc)
+    require(parsed.tzinfo is not None and parsed.utcoffset() is not None,"observation timestamp")
+    expected=experience_expectation(identity,ref,original_receipt_sha256,observation_class,prior)
+    if expectation is not None:require(expectation==expected,"expectation mismatch")
+    prediction=expected["body"]["predicted_reconciliation"] if expectation is not None else None
+    outcome=review["reconciliation"]
+    comparison="not_predicted" if prediction is None else ("consistent" if prediction==outcome else "divergent")
+    body={"schema":"CGX-IM-EXPERIENTIAL-OBSERVATION/1","identity":identity,"ref":ref,"observed_utc":observed_utc,
+        "observation_class":observation_class,"original_receipt_sha256":original_receipt_sha256,
+        "previous_event_sha256":prior["sha256"] if prior else None,
+        "expectation":expectation,"observation":{"reciprocal_sha256":reciprocal["sha256"],"complete":review["complete"],"reconciliation":outcome},
+        "comparison":comparison,"correction_state":"requires_review" if comparison=="divergent" or not review["complete"] else "retained",
+        "causality_established":False,"semantic_learning_qualified":False,"execution_authorized":False,"native_admitted":False}
+    return {"body":body,"sha256":digest(body)}
+
+
+def experiential_hull(events, expected_head, *, as_of, days=90):
+    """Verify the supplied lineage and project a rolling window, never erase history."""
+    from datetime import datetime,timedelta
+    require(type(events) in (list,tuple) and len(events)<=100000 and type(days) is int and 1<=days<=365,"hull bounds")
+    now=datetime.fromisoformat(as_of);require(now.tzinfo is not None and now.utcoffset() is not None,"hull timestamp")
+    previous=None;identity=None;refs=set();selected=[]
+    for event in events:
+        require(type(event) is dict and set(event)=={"body","sha256"} and digest(event["body"])==event["sha256"],"experience integrity")
+        b=event["body"];require(b["schema"]=="CGX-IM-EXPERIENTIAL-OBSERVATION/1" and b["previous_event_sha256"]==previous,"experience chain")
+        require(b["execution_authorized"] is False and b["native_admitted"] is False,"experience authority")
+        identity=identity or b["identity"];require(b["identity"]==identity and b["ref"] not in refs,"experience identity")
+        refs.add(b["ref"]);previous=event["sha256"]
+        ts=datetime.fromisoformat(b["observed_utc"]);require(ts.tzinfo is not None and ts<=now,"experience time")
+        if now-timedelta(days=days)<=ts:selected.append({"ref":b["ref"],"sha256":event["sha256"],"comparison":b["comparison"]})
+    require(previous==expected_head,"experience head mismatch")
+    body={"schema":"CGX-IM-EXPERIENTIAL-HULL/1","identity":identity,"as_of":as_of,"days":days,"head_sha256":expected_head,
+        "history_count":len(events),"window":selected,"history_preserved":True,"execution_authorized":False}
+    return {"body":body,"sha256":digest(body)}
