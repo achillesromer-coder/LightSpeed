@@ -1918,3 +1918,49 @@ def bind_envelope_to_conversion_plan(
         bound["conversion_classes_admitted"].append("R2_RECONSTRUCTED")
         bound["semantic_target"] = (conversion_plan.get("registered_mapping") or {}).get("semantic_target")
     return bound
+
+
+def qualify_manual_source_pointer(raw: bytes, expected_sha256: str, *, read_source, max_bytes: int = 1048576) -> dict[str, Any]:
+    """Qualify one existing manual-intake occurrence. Reader enforces host ACL/root.
+
+    Never interprets content or changes the original record. Missing prior hashes
+    stay unresolved; metadata is not evidence that binary contents are understood.
+    """
+    if type(raw) is not bytes or not 1 <= len(raw) <= 16384:
+        raise SourceIntakeError("pointer size")
+    if type(expected_sha256) is not str or hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise SourceIntakeError("pointer digest mismatch")
+    if type(max_bytes) is not int or not 0 <= max_bytes <= 1048576 or not callable(read_source):
+        raise SourceIntakeError("source budget")
+    try:
+        d=json.loads(raw,object_pairs_hook=_source_series_unique_keys)
+    except (ValueError,UnicodeError) as exc:
+        raise SourceIntakeError("pointer JSON") from exc
+    keys={"schema","relative","original_path","disposition","sha256","size","mtime_ns","evidence","native_admission","executable_authority"}
+    if type(d) is not dict or set(d)!=keys or d["schema"]!="CGX-MANUAL-INTAKE-SOURCE-REVIEW/0.1":
+        raise SourceIntakeError("pointer schema")
+    if d["native_admission"] is not False or d["executable_authority"] is not False or d["evidence"]!="OWNER_SOURCE_UNVALIDATED":
+        raise SourceIntakeError("pointer authority")
+    if not all(type(d[k]) is str and 0<len(d[k])<=4096 for k in ("relative","original_path","disposition")):
+        raise SourceIntakeError("pointer locator")
+    result={"schema":"CGX-NEO-SOURCE-QUALIFICATION/1","source_record_sha256":expected_sha256,
+        "representation":d["disposition"],"expected_source_sha256":d["sha256"],"state":"held",
+        "bytes_read":0,"semantic_review_completed":False,"native_admitted":False,"execution_authorized":False}
+    if d["sha256"] is None:
+        return dict(result,reason="NO_PRIOR_SOURCE_DIGEST")
+    if type(d["sha256"]) is not str or not re.fullmatch(r"[0-9a-f]{64}",d["sha256"]):
+        return dict(result,reason="INVALID_SOURCE_DIGEST")
+    if type(d["size"]) is not int or d["size"]<0 or type(d["mtime_ns"]) is not int or d["mtime_ns"]<0:
+        return dict(result,reason="INVALID_SOURCE_STAT")
+    if d["size"]>max_bytes:
+        return dict(result,state="deferred",reason="BYTE_BUDGET")
+    try:
+        data,mtime_ns=read_source(d["relative"],d["original_path"],d["size"])
+        if type(data) is not bytes or len(data)>max_bytes:
+            raise SourceIntakeError("reader contract")
+        result["bytes_read"]=len(data)
+        if len(data)!=d["size"] or hashlib.sha256(data).hexdigest()!=d["sha256"] or mtime_ns!=d["mtime_ns"]:
+            return dict(result,reason="SOURCE_REVISION_MISMATCH")
+    except (OSError,ValueError) as exc:
+        return dict(result,reason="SOURCE_READ_HELD",error_type=type(exc).__name__)
+    return dict(result,state="byte_integrity_verified",source_sha256=d["sha256"])
