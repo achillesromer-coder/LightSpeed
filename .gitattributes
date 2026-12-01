@@ -1,5 +1,5 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Canonical text bytes are portable: do not expand LF on Windows checkout.
+* text=auto eol=lf
 *.cgx binary
 .gitattributes text eol=lf
 

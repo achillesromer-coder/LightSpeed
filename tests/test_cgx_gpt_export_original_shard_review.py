@@ -132,7 +132,12 @@ class OriginalShardReviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)
             (p/"real.json").write_bytes(a)
-            (p/"conversations-000.json").symlink_to(p/"real.json")
+            try:
+                (p/"conversations-000.json").symlink_to(p/"real.json")
+            except OSError as exc:
+                if getattr(exc, 'winerror', None) == 1314:
+                    self.skipTest('Windows host lacks symbolic-link creation privilege; real symlink test requires that privilege')
+                raise
             with self.assertRaises(IntakeHold):
                 inspect_originals(manifest(["conversations-000.json"],[len(a)]),p)
 

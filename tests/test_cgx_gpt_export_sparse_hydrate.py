@@ -152,7 +152,12 @@ class SparseHydrationTests(unittest.TestCase):
     def test_reject_source_symlink(self):
         target=self.directory/"source_backup.json"
         (self.directory/"conversations-000.json").rename(target)
-        (self.directory/"conversations-000.json").symlink_to(target)
+        try:
+            (self.directory/"conversations-000.json").symlink_to(target)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) == 1314:
+                self.skipTest('Windows host lacks symbolic-link creation privilege; real symlink test requires that privilege')
+            raise
         with self.assertRaises(IntakeHold):self.hydrate()
     def test_reject_original_source_byte_drift_same_length(self):
         p=self.directory/"conversations-000.json"
