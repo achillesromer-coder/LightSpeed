@@ -1,5 +1,5 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),F=require('../CGX_Planetary_Convergence/planetary_facet.js'),C=require('./cgx_completion_facet.js');
-const source=JSON.parse(fs.readFileSync('./CLOSEOUT_CROSSWALK.review.json','utf8'));let checks=0;
+const assert=require('node:assert/strict'),fs=require('node:fs'),F=require('../cgx/domain_templates/cgx_planetary_body_facet.js'),C=require('../cgx/domain_templates/cgx_component_closeout_facet.js');
+const source=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'../cgx/domain_templates/cgx_component_closeout_crosswalk.review.json'),'utf8'));let checks=0;
 function ck(v){assert.ok(v);checks++}function eq(a,b){assert.deepEqual(a,b);checks++}function throws(fn,pattern){assert.throws(fn,pattern);checks++}
 const facets=C.validateCrosswalk(source);eq(facets.length,24);eq(source.parent,'Cognigrex.cgx');eq(source.authority,'REVIEW_ONLY_NO_NATIVE_REGISTRATION');eq(Object.keys(C.ROUTES).length,12);
 for(const id of ['earth','mars','saturn']){
