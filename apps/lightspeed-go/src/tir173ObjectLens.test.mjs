@@ -26,3 +26,29 @@ test('single lazy Objects inspector, no replacement app or standalone tab',()=>{
  assert.match(ui,/planAtlasInteraction\(componentAtlas,cap,lens\.context/);
  assert.doesNotMatch(ui,/planned_hydration:h|client_scope_independently_authenticated:false/);
 });
+
+
+test('reconciled inspector restores evidence views without fabricating public LOAD plans',()=>{
+ const ui=readFileSync(new URL('./tir173PublicPreview.ts',import.meta.url),'utf8');
+ for(const id of ['tir-archetype','tir-instance','tir-intent-command','tir-neo-file','tir-neo-case'])
+  assert.equal((ui.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+ assert.match(ui,/bindTirIntentToExistingPlans\(d,cap,lens\.context/);
+ assert.match(ui,/loadPlan:null,atlas:componentAtlas/);
+ assert.match(ui,/reviewTirComponentArchetype\(d,cap/);
+ assert.match(ui,/reviewTirExistingInstance\(d,cap/);
+ assert.match(ui,/requestPublicTirLoad\(cap\.object_ref,h,!navigator\.onLine\)/);
+ assert.match(ui,/sourceDigest\(neoProjectionRaw\)/);
+ assert.match(ui,/review:public:secondary-shape:/);
+ assert.doesNotMatch(ui,/eval\(|new Function\(|planned_hydration:h/);
+});
+test('user-selected Neo evidence stays in memory and stale reads cannot win',()=>{
+ const ui=readFileSync(new URL('./tir173PublicPreview.ts',import.meta.url),'utf8');
+ assert.match(ui,/file\.size>200_000/);
+ assert.match(ui,/reviewLocalNeoBatch\(JSON\.parse\(raw\)\)/);
+ assert.match(ui,/if\(selection!==localSelection\)return/);
+ assert.match(ui,/UNTRUSTED_LOCAL_PREVIEW_ONLY/);
+ assert.match(ui,/model_weights_verified_by_browser:false/);
+ assert.doesNotMatch(ui,/fetch\(|localStorage|sessionStorage|indexedDB/);
+ const exportRecord=ui.slice(ui.indexOf('   last={'),ui.indexOf("   el(root,'tir-display')"));
+ assert.doesNotMatch(exportRecord,/localReview|localFileSha/);
+});
