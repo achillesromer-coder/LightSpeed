@@ -119,6 +119,12 @@ def prepare_packet(
     expected_skill_view_sha256: str | None = None,
 ) -> dict[str, Any]:
     profile = load_profile(profile_path)
+    if str(RUNTIME_ROOT) not in sys.path:sys.path.insert(0,str(RUNTIME_ROOT))
+    from lightspeed_runtime.achilles.native_geometry import rvur_review_context
+    try:
+        rvur=rvur_review_context(profile,"personal_assistant")
+    except ValueError as exc:
+        raise ProfileHold("ACHILLES_RVUR_EVIDENCE_HOLD") from exc
     instruction = instruction.strip()
     if not instruction or len(instruction) > 65536:
         raise ProfileHold("ACHILLES_INSTRUCTION_SIZE_HOLD")
@@ -166,6 +172,7 @@ def prepare_packet(
         "private_source_set_binding": "NOT_INCLUDED_REQUIRES_PRIVATE_REVALIDATION",
         "profile": profile["identity"]["proposed_profile_name"],
         "selector": "achilles",
+        "rvur_evidence": rvur,
         "authority_domain": "emassc",
         "semantic_parent": "cgx:root:cognigrex",
         "Task_ID": task_id,

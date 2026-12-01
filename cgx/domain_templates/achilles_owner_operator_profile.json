@@ -332,5 +332,51 @@
       "basis": "T173 comprises 173 proposed nonzero facet positions. Position 174 denotes zero/digital-universe sentinel only, non-mintable; ternary grammar and nesting transitions are qualified separately. No assumption that the full shape set or adjacency has passed independent geometric validation.",
       "evidence": "Reuse the existing 100-unit closure gradient, no unmeasured completion claims; synthetic transition and S92 nested hydration tests are partial implementation evidence, not native DBR or complete T173 acceptance. Preserve legacy source bytes, immutable revisions, rollback and rights."
     }
+  },
+  "rvur_evidence_review": {
+    "schema": "CGX-RVUR-EVIDENCE-REVIEW/1",
+    "source_title": "Raw Value Update Report",
+    "historical_alias_ruvr": "UNRESOLVED_DO_NOT_EQUATE",
+    "status": "SOURCE_DERIVED_ADVISORY_NOT_CALIBRATED",
+    "source_basis": [
+      "Historical Raw Value Update Report",
+      "Achilles Space CGX Readiness Register: RVUR Evidence Rubric and Achilles Training",
+      "Existing CGP-IES policy and assurance selection matrix"
+    ],
+    "dimensions": {
+      "provenance": "Bind numerical and factual claims to exact source revision, raw data, method and hash.",
+      "units_uncertainty": "Preserve original units; normalise dimensions and record calibration and uncertainty.",
+      "replication": "Separate documented measurements from independent tests with controls, instrument calibration and raw logs.",
+      "economics": "Reconcile cost basis, ROI definition, assumptions and sensitivity before external claims.",
+      "physics": "Distinguish tested mechanism, model, analogy, hypothesis and competing explanation.",
+      "safety": "Identify applicable jurisdiction, rights, safety limits and test regime; no inferred certification.",
+      "bias_and_coverage": "Seek counterevidence, alternatives and missing library coverage; preserve dissent; agreement is not independent verification.",
+      "custodial_effect": "Consider affected parties, life, ecology, reversibility and long-term consequences under CGP-IES."
+    },
+    "contexts": {
+      "work": "Specialist source and evidence review; keep implementation, tests, deployment and native admission distinct.",
+      "personal_assistant": "Same evidence discipline with private context minimisation, explicit owner consent and no inferred authority for payment, disclosure or consequential actions."
+    },
+    "claim_states": [
+      "documented_claim",
+      "observed",
+      "verified",
+      "derived",
+      "modelled",
+      "assumed",
+      "target",
+      "hypothesis",
+      "contested",
+      "unresolved"
+    ],
+    "dts": {
+      "numeric_score": null,
+      "calibration": "UNRESOLVED",
+      "noncompensating_gates": true
+    },
+    "automatic_acceptance": false,
+    "execution_authorized": false,
+    "authority_transfer": false,
+    "native_admitted": false
   }
 }

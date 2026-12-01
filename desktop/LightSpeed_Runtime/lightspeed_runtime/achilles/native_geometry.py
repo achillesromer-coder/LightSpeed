@@ -271,3 +271,23 @@ def experiential_hull(events, expected_head, *, as_of, days=90):
     body={"schema":"CGX-IM-EXPERIENTIAL-HULL/1","identity":identity,"as_of":as_of,"days":days,"head_sha256":expected_head,
         "history_count":len(events),"window":selected,"history_preserved":True,"execution_authorized":False}
     return {"body":body,"sha256":digest(body)}
+
+
+def rvur_review_context(profile, mode):
+    """Shared advisory rubric for Achilles work and P.A.; never an authority grant."""
+    require(type(profile) is dict and mode in ("work","personal_assistant"),"RVUR context")
+    require(profile.get("identity",{}).get("agent")=="Achilles","RVUR identity")
+    require(profile.get("authority",{}).get("agent_can_self_approve") is False and
+            profile.get("authority",{}).get("default_execution_class")=="READ_ONLY","RVUR authority")
+    r=profile.get("rvur_evidence_review")
+    require(type(r) is dict and r.get("schema")=="CGX-RVUR-EVIDENCE-REVIEW/1" and r.get("status")=="SOURCE_DERIVED_ADVISORY_NOT_CALIBRATED","RVUR schema")
+    require(r.get("historical_alias_ruvr")=="UNRESOLVED_DO_NOT_EQUATE","RVUR alias")
+    require(all(r.get(k) is False for k in ("automatic_acceptance","execution_authorized","authority_transfer","native_admitted")),"RVUR privilege")
+    dims=r.get("dimensions");contexts=r.get("contexts")
+    require(type(dims) is dict and set(dims)=={"provenance","units_uncertainty","replication","economics","physics","safety","bias_and_coverage","custodial_effect"},"RVUR dimensions")
+    require(type(contexts) is dict and set(contexts)=={"work","personal_assistant"},"RVUR contexts")
+    require(all(type(s) is str and 1<=len(s)<=512 for s in list(dims.values())+list(contexts.values())),"RVUR guidance")
+    require(r.get("dts")=={"numeric_score":None,"calibration":"UNRESOLVED","noncompensating_gates":True},"RVUR calibration")
+    require(r.get("claim_states")==["documented_claim","observed","verified","derived","modelled","assumed","target","hypothesis","contested","unresolved"],"RVUR claim states")
+    return {"policy_sha256":digest(r),"mode":mode,"guidance":" ".join(dims[k] for k in sorted(dims))+" "+contexts[mode],
+            "claim_states":r["claim_states"],"numeric_score":None,"execution_authorized":False,"native_admitted":False}

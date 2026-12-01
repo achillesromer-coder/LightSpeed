@@ -356,3 +356,21 @@ def test_trial_adapter_requires_common_gate_and_serial_exact_binding(tmp_path):
     with pytest.raises(TimeoutError):run(gate(),lost)
     assert json.loads(path.read_text(encoding="utf-8"))["state"]=="RECOVERY_HOLD_SERVER_OUTCOME_UNCERTAIN"
     with pytest.raises(LocalFloorRunnerError):run(gate())
+
+
+def test_rvur_shared_private_review_contract():
+    if str(module.RUNTIME_ROOT) not in sys.path:sys.path.insert(0,str(module.RUNTIME_ROOT))
+    from lightspeed_runtime.achilles.native_geometry import rvur_review_context
+    p=module.load_profile()
+    w=rvur_review_context(p,"work");pa=rvur_review_context(p,"personal_assistant")
+    assert w["policy_sha256"]==pa["policy_sha256"] and w["guidance"]!=pa["guidance"]
+    assert w["numeric_score"] is None and pa["execution_authorized"] is False
+    packet=module.prepare_packet("Inspect evidence only","RVUR-FIXTURE",planner=planned)
+    assert packet["rvur_evidence"]==pa and packet["authorization"]["native_dbr_admitted"] is False
+
+@pytest.mark.parametrize("field,value",[("automatic_acceptance",True),("native_admitted",True),("historical_alias_ruvr","SAME"),("dts",{"numeric_score":1})])
+def test_rvur_denies_unqualified_policy(field,value):
+    if str(module.RUNTIME_ROOT) not in sys.path:sys.path.insert(0,str(module.RUNTIME_ROOT))
+    from lightspeed_runtime.achilles.native_geometry import rvur_review_context
+    p=module.load_profile();p["rvur_evidence_review"][field]=value
+    with pytest.raises(ValueError):rvur_review_context(p,"work")
