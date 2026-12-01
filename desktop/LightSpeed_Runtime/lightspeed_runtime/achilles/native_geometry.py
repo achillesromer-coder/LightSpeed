@@ -168,3 +168,41 @@ def replay(events, expected_head):
         state[b["facet"]]={"status":b["status"],"value":dict(b["value"]) if b["value"] else None,"event":prev}
     require(prev==expected_head,"head mismatch")
     return state
+
+def reciprocal_evidence_review(identity, evidence, assess, *, may_continue=lambda: True, order=("A1","A2","A3")):
+    """Bounded three-perspective review of exact evidence, not a lease or mint.
+    Each centre sees the same evidence and its relative labels, not peer votes.
+    The callback is a capability provider, not proof of independent intelligence.
+    Unknown dispatch outcomes and malformed assessments hold, without replay.
+    """
+    import re
+    from copy import deepcopy
+    require(type(identity) is str and re.fullmatch(r"cgx:[A-Za-z0-9_.:-]{1,120}",identity) is not None,"parent identity")
+    ids=("A1","A2","A3")
+    require(type(order) in (list,tuple) and len(order)==3 and set(order)==set(ids),"review order")
+    require(type(evidence) is dict and callable(assess) and callable(may_continue),"review contract")
+    raw=json.dumps(evidence,sort_keys=True,separators=(",",":"),allow_nan=False)
+    require(1<=len(raw.encode())<=16384,"evidence budget")
+    bound=json.loads(raw); h=digest(bound); views=perspectives(ids)
+    assessments={}
+    for centre in order:
+        if may_continue() is not True:
+            break
+        packet={"parent_identity":identity,"centre":centre,"view":views[centre],"evidence_sha256":h,"evidence":deepcopy(bound)}
+        try:
+            value=assess(deepcopy(packet))
+            require(type(value) is dict and set(value)=={"centre","evidence_sha256","vote","reasons"},"assessment schema")
+            require(value["centre"]==centre and value["evidence_sha256"]==h,"assessment binding")
+            require(value["vote"] in ("yes","no","maybe"),"assessment vote")
+            require(type(value["reasons"]) is list and 1<=len(value["reasons"])<=8 and all(type(x) is str and 0<len(x)<=300 for x in value["reasons"]),"assessment reasons")
+        except Exception as exc:
+            assessments[centre]={"status":"held","error_type":type(exc).__name__}
+            break
+        assessments[centre]={"status":"returned","assessment":deepcopy(value)}
+    complete=all(assessments.get(c,{}).get("status")=="returned" for c in ids)
+    decision=reconcile([assessments[c]["assessment"]["vote"] for c in ids]) if complete else "maybe"
+    body={"schema":"CGX-IM-RECIPROCAL-EVIDENCE-REVIEW/1","parent_identity":identity,"views":views,
+          "evidence_sha256":h,"assessments":assessments,"complete":complete,
+          "reconciliation":decision,"independent_peer_verified":False,
+          "execution_authorized":False,"native_admitted":False}
+    return {"review":body,"sha256":digest(body)}
