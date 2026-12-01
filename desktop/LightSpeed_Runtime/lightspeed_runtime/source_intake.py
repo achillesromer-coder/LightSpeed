@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import csv
 import hashlib
 from html.parser import HTMLParser
 import io
 import json
 import mimetypes
+import re
+import unicodedata
 import struct
 import sqlite3
 import tempfile
@@ -197,6 +201,109 @@ def _json_projection(data: bytes, extension: str) -> dict[str, Any]:
         return {"kind": "structure", "encoding": encoding, "jsonl": True, "records": rows, "truncated": len(rows) >= _MAX_ROWS}
     value = json.loads(text)
     return {"kind": "structure", "encoding": encoding, "jsonl": False, "value": value}
+
+
+
+_SOURCE_SERIES_FORMAT = "unispace-local-source-series-v1"
+_SOURCE_SERIES_MAX_FILE = 2 * 1024 * 1024
+_SOURCE_SERIES_MAX_TOTAL = 8 * 1024 * 1024
+_SOURCE_SERIES_MAX_CARRIER = 12 * 1024 * 1024
+
+
+def _source_series_unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise SourceIntakeError("duplicate source-series JSON key")
+        result[key] = value
+    return result
+
+
+def _source_series_path(value: Any) -> str:
+    if (not isinstance(value, str) or not 1 <= len(value) <= 1024
+            or any(ord(ch) < 32 or ord(ch) == 127 or ch in '\\:<>\"|?*' for ch in value)):
+        raise SourceIntakeError("invalid source-series relative path")
+    parts = value.split("/")
+    if any(not part or part in {".", ".."} or part.endswith((".", " "))
+           or len(part) > 255
+           or re.fullmatch(r"(?i)(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?", part)
+           for part in parts):
+        raise SourceIntakeError("unsafe source-series relative path")
+    return value
+
+
+def decode_unispace_source_series(data: bytes) -> tuple[tuple[dict[str, Any], bytes], ...]:
+    """Review exact offline sources in memory. No writes, execution or authority transfer.
+
+    All members must verify before any member can be returned. Byte identity is
+    separate from occurrence identity; no duplicate occurrence is discarded.
+    """
+    if not isinstance(data, bytes) or not 1 <= len(data) <= _SOURCE_SERIES_MAX_CARRIER:
+        raise SourceIntakeError("source-series carrier exceeds review budget")
+    try:
+        value = json.loads(data.decode("utf-8"), object_pairs_hook=_source_series_unique_keys)
+    except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise SourceIntakeError("invalid source-series JSON") from exc
+    expected = {"format", "parent", "state", "source_occurrences", "data_projection",
+                "semantic_projection", "rights", "native_admitted", "canonical_write", "source_deleted"}
+    if (not isinstance(value, dict) or set(value) != expected
+            or value["format"] != _SOURCE_SERIES_FORMAT or value["parent"] != "Cognigrex.cgx"
+            or value["state"] != "R0_SOURCE_REVIEW_ONLY" or value["rights"] != "UNREVIEWED_PRIVATE"
+            or any(value[key] is not False for key in ("native_admitted", "canonical_write", "source_deleted"))
+            or value["semantic_projection"] != {"status": "UNREVIEWED", "candidates": []}):
+        raise SourceIntakeError("source-series review boundary invalid")
+    rows = value["source_occurrences"]
+    projection = value["data_projection"]
+    if (not isinstance(rows, list) or not 1 <= len(rows) <= 16
+            or not isinstance(projection, dict) or set(projection) != {"kind", "count", "total_bytes"}
+            or projection["kind"] != "exact_byte_series" or type(projection["count"]) is not int
+            or projection["count"] != len(rows) or type(projection["total_bytes"]) is not int
+            or not 1 <= projection["total_bytes"] <= _SOURCE_SERIES_MAX_TOTAL):
+        raise SourceIntakeError("source-series count or byte budget invalid")
+    result = []
+    path_keys: set[str] = set()
+    total = 0
+    for row in rows:
+        fields = {"relative_path", "source_name", "size_bytes", "source_sha256", "source_mtime_ms", "bytes_base64"}
+        if not isinstance(row, dict) or set(row) != fields:
+            raise SourceIntakeError("source-series occurrence shape invalid")
+        path = _source_series_path(row["relative_path"])
+        key = unicodedata.normalize("NFC", path).casefold()
+        if key in path_keys or any(key.startswith(prior + "/") or prior.startswith(key + "/") for prior in path_keys):
+            raise SourceIntakeError("source-series occurrence path collision")
+        path_keys.add(key)
+        size, digest, encoded, mtime = row["size_bytes"], row["source_sha256"], row["bytes_base64"], row["source_mtime_ms"]
+        if (row["source_name"] != path.rsplit("/", 1)[-1] or type(size) is not int
+                or not 1 <= size <= _SOURCE_SERIES_MAX_FILE
+                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or type(mtime) is not int or not -(2**53 - 1) <= mtime <= 2**53 - 1
+                or not isinstance(encoded, str) or len(encoded) != 4 * ((size + 2) // 3)):
+            raise SourceIntakeError("source-series occurrence metadata invalid")
+        total += size
+        if total > _SOURCE_SERIES_MAX_TOTAL:
+            raise SourceIntakeError("source-series total exceeds review budget")
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise SourceIntakeError("source-series base64 invalid") from exc
+        if (len(raw) != size or hashlib.sha256(raw).hexdigest() != digest
+                or base64.b64encode(raw).decode("ascii") != encoded):
+            raise SourceIntakeError("source-series member identity mismatch")
+        result.append(({k: v for k, v in row.items() if k != "bytes_base64"}, raw))
+    if total != projection["total_bytes"]:
+        raise SourceIntakeError("source-series total differs from declared projection")
+    return tuple(result)
+
+
+def _unispace_source_series_projection(raw: bytes) -> dict[str, Any]:
+    rows = decode_unispace_source_series(raw)
+    occurrences = [meta for meta, _ in rows]
+    return {"kind": "exact_source_series_review", "format": _SOURCE_SERIES_FORMAT,
+            "count": len(rows), "total_bytes": sum(len(b) for _, b in rows),
+            "unique_byte_hashes": len({row["source_sha256"] for row in occurrences}),
+            "occurrences": occurrences, "all_member_hashes_verified": True,
+            "rights_verified": False, "acl_verified": False, "native_admitted": False,
+            "canonical_mutation": False, "source_deleted": False}
 
 
 def _delimited_projection(data: bytes, delimiter: str, max_rows: int | None = None) -> dict[str, Any]:
@@ -1560,6 +1667,10 @@ def build_source_envelope(
             limits[key] = value
     extension = Path(source_name).suffix.lower()
     adapter_id, family = _adapter_for(extension)
+    # Browser-exported carriers have their own bounded byte review. Do not
+    # expose their embedded base64 through the ordinary JSON value projection.
+    if extension == ".json" and Path(source_name).name.casefold().startswith("unispace-source-series"):
+        adapter_id, family = "unispace-source-series-r0-v1", "source-series"
     sha = hashlib.sha256(raw).hexdigest()
     source_id = f"src:{sha}"
     media_type = mimetypes.guess_type(source_name)[0] or "application/octet-stream"
@@ -1573,6 +1684,9 @@ def build_source_envelope(
             projections = [_toml_projection(raw[:limits["text_bytes"]])]
         elif adapter_id == "html-stdlib-v0.1":
             projections = [_html_projection(raw[:limits["text_bytes"]])]
+        elif adapter_id == "unispace-source-series-r0-v1":
+            projections = [_unispace_source_series_projection(raw)]
+            unresolved.append("source_series_occurrence_rights_acl_and_semantic_review_required")
         elif adapter_id == "json-stdlib-v0.1":
             projections = [_json_projection(raw[:limits["text_bytes"]], extension)]
         elif adapter_id == "csv-stdlib-v0.1":
@@ -1635,6 +1749,7 @@ def build_source_envelope(
         "text-stdlib-v0.1": "SEMANTIC_PROJECTION_ONLY",
         "toml-stdlib-v0.1": "LOSSLESS_FOR_DECLARED_FIELDS",
         "json-stdlib-v0.1": "LOSSLESS_FOR_DECLARED_FIELDS",
+        "unispace-source-series-r0-v1": "MEMBER_BYTES_VERIFIED_REVIEW_ONLY",
         "csv-stdlib-v0.1": "LOSSLESS_FOR_DECLARED_FIELDS",
         "docx-ooxml-stdlib-v0.1": "SEMANTIC_PROJECTION_ONLY",
         "xlsx-ooxml-stdlib-v0.1": "STRUCTURE_PRESERVED",

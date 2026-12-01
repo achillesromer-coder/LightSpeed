@@ -17,7 +17,16 @@ import unicodedata
 from typing import Any
 
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# Preserve the established standalone object-reader entry point used by the
+# resident LOAD loop, while using one shared catalogue-location implementation.
+if __package__ == "lightspeed_runtime":
+    from lightspeed_runtime.cgx_catalogue_root import resolve_cgx_catalogue_root
+else:
+    import runpy
+    resolve_cgx_catalogue_root = runpy.run_path(
+        str(Path(__file__).resolve().with_name("cgx_catalogue_root.py"))
+    )["resolve_cgx_catalogue_root"]
+REPO_ROOT = resolve_cgx_catalogue_root(Path(__file__))
 DEFAULT_LINEAGE_PATH = REPO_ROOT / "data" / "digital-twin" / "twin_record_source_lineage_2026-09-14.json"
 DEFAULT_MANIFEST_PATH = REPO_ROOT / "data" / "digital-twin" / "complete_digital_asset_manifest_2026-09-12.json"
 DEFAULT_DOMAIN_IDENTITY_PATH = REPO_ROOT / "cgx" / "domain_templates" / "domain_child_identity_registry.json"
@@ -343,3 +352,267 @@ def resolve_scoped_twin_context(twin_id,*,task_id,scope_revision,expected_index_
 
 __all__ = ["CGXObjectContextError", "resolve_object_context",
            "twin_source_review_index","resolve_scoped_twin_context"]
+
+
+def read_internal_load_payload(carrier: Path, digest: str, *, max_bytes: int = 64 * 1024 * 1024) -> bytes:
+    """Read exact internal LOAD content for a trusted local caller; no external fallback.
+    This is not an authentication, rights, public API or native admission boundary.
+    """
+    import zipfile
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise CGXObjectContextError("invalid payload digest")
+    if type(max_bytes) is not int or max_bytes < 1:
+        raise CGXObjectContextError("invalid read budget")
+    name = "library/content_objects.json"
+    member = "store/blobs/" + digest[:2] + "/" + digest
+    with zipfile.ZipFile(carrier) as z:
+        if z.namelist().count(name) != 1 or z.namelist().count(member) != 1:
+            raise CGXObjectContextError("internal index or payload missing or ambiguous")
+        if z.getinfo(name).file_size > 32 * 1024 * 1024:
+            raise CGXObjectContextError("internal index exceeds read budget")
+        index = z.read(name)
+        manifest = json.loads(z.read("cgx/manifest.json"))
+        pins = [x for x in manifest["files"] if x["path"] == name]
+        if len(pins) != 1 or pins[0]["sha256"] != hashlib.sha256(index).hexdigest():
+            raise CGXObjectContextError("internal index digest mismatch")
+        rows = [x for x in json.loads(index)["objects"] if x["content_sha256"] == digest]
+        if len(rows) != 1 or rows[0].get("internal_payload") != member:
+            raise CGXObjectContextError("payload not uniquely bound by internal index")
+        size = rows[0]["bytes"]
+        if type(size) is not int or size < 0 or size > max_bytes or z.getinfo(member).file_size != size:
+            raise CGXObjectContextError("payload size mismatch or read budget exceeded")
+        data = z.read(member)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+            raise CGXObjectContextError("internal payload digest mismatch")
+        return data
+
+
+def construct_digital_mesh_object(identity: str, raw: bytes, expected_digest: str, *, units: str) -> dict[str, Any]:
+    """Construct a digital mesh object from actual OBJ data, not a physical qualification."""
+    import math
+    if not identity or not units or hashlib.sha256(raw).hexdigest() != expected_digest:
+        raise CGXObjectContextError("identity, units or source digest mismatch")
+    vertices, faces = [], []
+    for line in raw.decode("utf-8-sig").splitlines():
+        parts = line.split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        if parts[0] == "v":
+            if len(parts) != 4:
+                raise CGXObjectContextError("unsupported vertex layout")
+            point = [float(v) for v in parts[1:]]
+            if not all(math.isfinite(v) for v in point):
+                raise CGXObjectContextError("non-finite vertex")
+            vertices.append(point)
+        elif parts[0] == "f":
+            face = []
+            for token in parts[1:]:
+                i = int(token.split("/")[0])
+                if i == 0:
+                    raise CGXObjectContextError("invalid face index")
+                face.append(i - 1 if i > 0 else len(vertices) + i)
+            if len(face) < 3:
+                raise CGXObjectContextError("invalid face")
+            faces.append(face)
+    if not vertices or not faces or any(i < 0 or i >= len(vertices) for f in faces for i in f):
+        raise CGXObjectContextError("empty or invalid mesh")
+    bounds = [[min(v[i] for v in vertices), max(v[i] for v in vertices)] for i in range(3)]
+    return {"schema": "CGX-DIGITAL-MESH-OBJECT/1", "object_id": identity,
+            "geometry": {"vertices": vertices, "faces": faces, "units": units},
+            "data": {"bounds": bounds, "vertex_count": len(vertices), "face_count": len(faces)},
+            "functions": ["bounds", "vertex_count", "face_count"],
+            "source_sha256": expected_digest, "representation_class": "INTERACTION_PROXY",
+            "physical_qualification": False, "native_admission": False}
+
+
+def evaluate_digital_mesh_object(obj: dict[str, Any], operation: str) -> Any:
+    """Execute a supported geometric query from stored geometry, not cached metadata."""
+    if obj.get("schema") != "CGX-DIGITAL-MESH-OBJECT/1":
+        raise CGXObjectContextError("unsupported object schema")
+    g = obj["geometry"]
+    v, f = g["vertices"], g["faces"]
+    if operation == "bounds":
+        return [[min(p[i] for p in v), max(p[i] for p in v)] for i in range(3)]
+    if operation == "vertex_count":
+        return len(v)
+    if operation == "face_count":
+        return len(f)
+    raise CGXObjectContextError("unsupported geometric operation")
+
+
+def render_local_load(carrier: Path, expected_sha256: str, output: Path) -> dict[str, Any]:
+    """Render the actual local object bodies in a network-disabled browser document."""
+    import base64, html, zipfile, math
+    if not re.fullmatch(r"[0-9a-f]{64}",expected_sha256):
+        raise CGXObjectContextError("expected carrier digest required")
+    cards=[]; cad=[]
+    with carrier.open("rb") as f:
+        if hashlib.file_digest(f,"sha256").hexdigest()!=expected_sha256:
+            raise CGXObjectContextError("carrier digest mismatch")
+        f.seek(0)
+        with zipfile.ZipFile(f) as z:
+            if len(z.namelist())!=len(set(z.namelist())):
+                raise CGXObjectContextError("duplicate archive member")
+            def read(path,limit=32*1024*1024):
+                if z.getinfo(path).file_size>limit: raise CGXObjectContextError("member exceeds read budget")
+                return z.read(path)
+            has_atlas="library/component_archetypes.json" in z.namelist()
+            boot=json.loads(read("cgx/bootstrap.json"))
+            manifest=json.loads(read("cgx/manifest.json"))
+            pins={x["path"]:x for x in manifest["files"]}
+            if len(pins)!=len(manifest["files"]): raise CGXObjectContextError("duplicate manifest path")
+            def checked(path):
+                b=read(path)
+                if hashlib.sha256(b).hexdigest()!=pins[path]["sha256"] or len(b)!=pins[path]["size_bytes"]:
+                    raise CGXObjectContextError("manifest member mismatch")
+                return b
+            if "library/cad_configurations.json" in z.namelist():
+                configs=json.loads(checked("library/cad_configurations.json"))["configurations"]
+                if len(configs)>64 or len({x["configuration_id"] for x in configs})!=len(configs):
+                    raise CGXObjectContextError("invalid CAD configuration index")
+                for c in configs:
+                    raw=checked(c["object_body"]); body=json.loads(raw)
+                    if hashlib.sha256(raw).hexdigest()!=c["object_body_sha256"] or body["configuration_id"]!=c["configuration_id"] or len(body["objects"])!=c["object_count"]:
+                        raise CGXObjectContextError("CAD configuration mismatch")
+                    validate_cad_configuration(body)
+                    cad.append(body)
+            index=json.loads(checked("library/semantic_objects.json"))["objects"]
+            if not index or len(index)>512 or len({x["object_id"] for x in index})!=len(index):
+                raise CGXObjectContextError("invalid object catalogue")
+            for item in index:
+                raw=checked(item["path"]); obj=json.loads(raw)
+                if hashlib.sha256(raw).hexdigest()!=item["sha256"] or obj["object_id"]!=item["object_id"]:
+                    raise CGXObjectContextError("object pin mismatch")
+                values={op:evaluate_digital_mesh_object(obj,op) for op in obj["functions"]}
+                if any(v!=obj["data"][op] for op,v in values.items()): raise CGXObjectContextError("geometry query mismatch")
+                previews=[x for x in obj["facets"] if x["role"]=="preview"]
+                if len(previews)!=1: raise CGXObjectContextError("preview missing or ambiguous")
+                preview=previews[0]; h=preview["sha256"]; path="store/blobs/"+h[:2]+"/"+h
+                if not re.fullmatch(r"[0-9a-f]{64}",h) or path!=preview["internal_payload"]: raise CGXObjectContextError("invalid preview path")
+                b=read(path,16*1024*1024)
+                if len(b)!=preview["bytes"] or hashlib.sha256(b).hexdigest()!=h or not b.startswith(b"\x89PNG\r\n\x1a\n"): raise CGXObjectContextError("preview mismatch")
+                cards.append({"object":obj,"preview":"data:image/png;base64,"+base64.b64encode(b).decode("ascii")})
+    atlas=[]
+    if has_atlas:
+        table=read_component_atlas(carrier,expected_sha256)
+        atlas=[resolve_component_archetype(table,i)["data"] for i in table["objects"]]
+    atlas_data=json.dumps(atlas,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    cad_data=json.dumps(cad,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    data=json.dumps(cards,ensure_ascii=True,separators=(",",":"),allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    state=html.escape(str(boot["state_id"])); ident=html.escape(str(boot["object_id"]))
+    page="""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>UniSpace | LOAD objects</title><style>body{background:#101917;color:#dcebe5;font:16px system-ui;margin:0}main{max-width:1100px;margin:auto;padding:24px}small,p{color:#b2c9bf}select,button{background:#20372f;color:#e5fff1;border:1px solid #608576;border-radius:6px;padding:8px;margin:4px}canvas,img{width:100%;max-width:640px;background:#0a1410;border:1px solid #415d51;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto}section{border-top:1px solid #415d51;padding:16px 0}.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}</style>
+<main><small>UNISPACE / LOCAL LOAD / VERIFIED CARRIER BYTES</small><h1>ObjectSpace</h1><p>STATE """+state+""" / """+ident+"""</p><p>Digital interaction proxies; not physical qualification or distributed mint.</p>
+<label for="select">Select object</label><select id="select"></select><h2 id="name"></h2><div class="split"><div><canvas id="view" width="640" height="420"></canvas><p><button id="left">Rotate left</button><button id="right">Rotate right</button></p></div><img id="preview" alt="Verified original preview"></div>
+<section><h3>Execute geometry query</h3><div id="ops"></div><pre id="result" aria-live="polite"></pre></section><section><h3>Internal design data</h3><p id="source"></p><details><summary>Inspect object body and workbook cells</summary><pre id="body"></pre></details></section><section id="atlas-section" hidden><h3>Component archetypes</h3><label for="atlas-select">Select archetype</label><select id="atlas-select"></select><pre id="atlas-body"></pre><p>Source-defined archetypes, not qualified physical instances.</p></section><section id="cad-section" hidden><h3>Native CAD configuration data</h3><label>Configuration <select id="cad-config"></select></label><label>Object <select id="cad-object"></select></label><p id="cad-status"></p><pre id="cad-body"></pre><p>Exact source properties and shape-payload bindings; not a FreeCAD solver or certified solid render.</p></section></main>
+<script id="objects" type="application/json">"""+data+"""</script><script id="atlas-data" type="application/json">"""+atlas_data+"""</script><script id="cad-data" type="application/json">"""+cad_data+"""</script><script>
+'use strict';const rows=JSON.parse(document.getElementById('objects').textContent),$=id=>document.getElementById(id);
+let angle=.5;const select=$('select');rows.forEach((r,i)=>select.add(new Option(r.object.twin_id||r.object.object_id,String(i))));
+function active(){return rows[Number(select.value)]}
+function range(v,i){let lo=Infinity,hi=-Infinity;for(const p of v){lo=Math.min(lo,p[i]);hi=Math.max(hi,p[i])}return [lo,hi]}
+function draw(){const g=active().object.geometry,v=g.vertices,f=g.faces,ctx=$('view').getContext('2d');ctx.clearRect(0,0,640,420);
+const points=v.map(([x,y,z])=>[x*Math.cos(angle)+z*Math.sin(angle),.3*x+.85*y-.3*z]);const bounds=[0,1].map(i=>range(points,i));const extent=Math.max(bounds[0][1]-bounds[0][0],bounds[1][1]-bounds[1][0],1e-12),scale=380/extent;
+ctx.strokeStyle='#71d7a6';for(const face of f){ctx.beginPath();face.forEach((i,j)=>{const p=points[i],x=320+(p[0]-(bounds[0][0]+bounds[0][1])/2)*scale,y=210-(p[1]-(bounds[1][0]+bounds[1][1])/2)*scale;j?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.stroke()}}
+function compute(op){const g=active().object.geometry;if(op==='vertex_count')return g.vertices.length;if(op==='face_count')return g.faces.length;if(op==='bounds')return [0,1,2].map(i=>range(g.vertices,i));throw Error('Unsupported operation')}
+function show(){const r=active(),o=r.object;$('name').textContent=o.object_id;$('preview').src=r.preview;$('source').textContent=o.source_data.state+' / '+(o.source_data.workbook_cells?.length||0)+' structured sheets / '+o.geometry.units;$('body').textContent=JSON.stringify(o,null,2);$('ops').replaceChildren();for(const op of o.functions){const b=document.createElement('button');b.textContent=op;b.onclick=()=>{$('result').textContent=JSON.stringify(compute(op),null,2)};$('ops').append(b)}$('result').textContent=JSON.stringify(compute('bounds'));draw()}
+select.onchange=show;$('left').onclick=()=>{angle-=.2;draw()};$('right').onclick=()=>{angle+=.2;draw()};show();
+const atlasRows=JSON.parse($('atlas-data').textContent);if(atlasRows.length){const a=$('atlas-select');atlasRows.forEach((x,i)=>a.add(new Option(x.ID+' / '+x['Component Archetype'],String(i))));const inspect=()=>{$('atlas-body').textContent=JSON.stringify(atlasRows[Number(a.value)],null,2)};a.onchange=inspect;$('atlas-section').hidden=false;inspect()}
+
+const cadRows=JSON.parse($('cad-data').textContent);if(cadRows.length){const c=$('cad-config'),o=$('cad-object');cadRows.forEach((x,i)=>c.add(new Option(x.configuration_id,String(i))));function inspectCad(){const obj=cadRows[Number(c.value)].objects[Number(o.value)];$('cad-status').textContent=obj.properties.length+' properties / '+obj.shape_payloads.length+' shape members';$('cad-body').textContent=JSON.stringify(obj,null,2)}function selectCad(){o.replaceChildren();cadRows[Number(c.value)].objects.forEach((x,i)=>o.add(new Option(x.name+' / '+x.label,String(i))));inspectCad()}c.onchange=selectCad;o.onchange=inspectCad;$('cad-section').hidden=false;selectCad()}
+</script></html>"""
+    output.write_text(page,encoding="utf-8")
+    return {"ok":True,"state_id":boot["state_id"],"object_id":boot["object_id"],"objects":len(cards),"visuals_verified":len(cards),"output":str(output),"native_admitted":False,"offline_view":True}
+
+
+
+def _atlas_record_digest(record):
+    return hashlib.sha256(json.dumps(record,ensure_ascii=True,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+
+
+def encode_component_atlas(atlas):
+    """Lossless shared-string encoding; archetype identities are not T173 shape roles."""
+    if atlas.get("schema")!="CGX-COMPONENT-GEOMETRY-ATLAS/0.1":
+        raise CGXObjectContextError("unsupported atlas")
+    headers=atlas["headers"]; records=atlas["records"]
+    if len(headers)!=len(set(headers)) or "ID" not in headers or len(records)!=atlas["record_count"]:
+        raise CGXObjectContextError("atlas shape mismatch")
+    dictionary=[]; indices={}; objects={}
+    for row in records:
+        if set(row)!=set(headers) or not all(isinstance(row[k],str) for k in headers):
+            raise CGXObjectContextError("atlas record shape mismatch")
+        identity=row["ID"]
+        if not re.fullmatch(r"CGA-[A-Z0-9]+-\d{3}",identity) or identity in objects:
+            raise CGXObjectContextError("invalid or duplicate archetype")
+        cells=[]
+        for k in headers:
+            v=row[k]
+            if v not in indices: indices[v]=len(dictionary);dictionary.append(v)
+            cells.append(indices[v])
+        objects[identity]={"cells":cells,"sha256":_atlas_record_digest(row)}
+    return {"schema":"CGX-LOSSLESS-ARCHETYPE-TABLE/1","headers":headers,"dictionary":dictionary,
+            "objects":objects,"metadata":{k:v for k,v in atlas.items() if k not in ("records","headers")},
+            "physical_qualification":False,"native_admission":False}
+
+
+def resolve_component_archetype(table, identity):
+    if table.get("schema")!="CGX-LOSSLESS-ARCHETYPE-TABLE/1":
+        raise CGXObjectContextError("unsupported archetype table")
+    entry=table["objects"][identity];headers=table["headers"];dictionary=table["dictionary"];cells=entry["cells"]
+    if len(headers)!=len(set(headers)) or len(cells)!=len(headers) or any(type(i) is not int or i<0 or i>=len(dictionary) for i in cells):
+        raise CGXObjectContextError("invalid shorthand")
+    row=dict(zip(headers,(dictionary[i] for i in cells)))
+    if row.get("ID")!=identity or _atlas_record_digest(row)!=entry["sha256"]:
+        raise CGXObjectContextError("archetype integrity mismatch")
+    return {"schema":"CGX-COMPONENT-ARCHETYPE-OBJECT/1","object_id":identity,"data":row,
+            "representation_class":"SOURCE_DEFINED_ARCHETYPE","geometry_parameters":row["Geometric Parameters"],
+            "physical_qualification":False,"native_admission":False}
+
+
+def read_component_atlas(carrier: Path, expected_sha256: str):
+    """Resolve internal object bodies from a receipt-pinned local carrier."""
+    import zipfile
+    if not re.fullmatch(r"[0-9a-f]{64}",expected_sha256):
+        raise CGXObjectContextError("expected carrier digest required")
+    name="library/component_archetypes.json"
+    with carrier.open("rb") as f:
+        if hashlib.file_digest(f,"sha256").hexdigest()!=expected_sha256:raise CGXObjectContextError("carrier digest mismatch")
+        f.seek(0)
+        with zipfile.ZipFile(f) as z:
+            if z.namelist().count(name)!=1 or z.getinfo(name).file_size>16*1024*1024:
+                raise CGXObjectContextError("archetype table missing or oversized")
+            raw=z.read(name);m=json.loads(z.read("cgx/manifest.json"))
+            pins=[x for x in m["files"] if x["path"]==name]
+            if len(pins)!=1 or pins[0]["size_bytes"]!=len(raw) or pins[0]["sha256"]!=hashlib.sha256(raw).hexdigest():
+                raise CGXObjectContextError("archetype table digest mismatch")
+    table=json.loads(raw)
+    for identity in table["objects"]:resolve_component_archetype(table,identity)
+    return table
+
+def validate_cad_configuration(body):
+    """Check scoped object identities without asserting solver or physical qualification."""
+    if body.get("schema")!="CGX-CONFIGURATION-SCOPED-CAD-OBJECTS/1":
+        raise CGXObjectContextError("unsupported CAD configuration")
+    config=body["configuration_id"]
+    seen=set()
+    for o in body["objects"]:
+        name=o["name"]
+        if not name or o["object_id"]!=config+":"+name or name in seen or o["declaration"].get("name")!=name:
+            raise CGXObjectContextError("invalid scoped CAD object")
+        seen.add(name)
+        if not isinstance(o["properties"],list) or not isinstance(o["shape_payloads"],list):
+            raise CGXObjectContextError("invalid CAD property body")
+        for f in o["shape_payloads"]:
+            if not re.fullmatch(r"[0-9a-f]{64}",f["sha256"]) or type(f["bytes"]) is not int or f["bytes"]<0:
+                raise CGXObjectContextError("invalid CAD shape evidence")
+    return len(seen)
+
+
+if __name__=="__main__":
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--render-local-load",type=Path,required=True)
+    parser.add_argument("--expected-sha256",required=True)
+    parser.add_argument("--output",type=Path,required=True)
+    args=parser.parse_args()
+    print(json.dumps(render_local_load(args.render_local_load,args.expected_sha256,args.output)))

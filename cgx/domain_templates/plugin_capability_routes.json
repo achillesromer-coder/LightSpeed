@@ -2,6 +2,148 @@
   "schema": "CGX-CAPABILITY-ROUTES/0.3",
   "toolkit_registry": "cgx/domain_templates/toolkit_registry.json",
   "rule": "Route to existing typed functions/providers/workflows; capability does not create authority.",
+  "external_capability_equivalence": [
+    {
+      "surface": "windows",
+      "label": "Previous Versions",
+      "route": "receipts.list",
+      "relationship": "partial_overlap",
+      "limitation": "OS backups are not DBR evidence"
+    },
+    {
+      "surface": "windows",
+      "label": "Properties",
+      "route": "cgx.object_context",
+      "relationship": "partial_overlap",
+      "limitation": "Filesystem metadata is not canonical identity"
+    },
+    {
+      "surface": "windows",
+      "label": "Details",
+      "route": "cgx.object_context",
+      "relationship": "partial_overlap",
+      "limitation": "External metadata may omit provenance"
+    },
+    {
+      "surface": "windows",
+      "label": "Effective Access",
+      "route": "assurance.preflight",
+      "relationship": "adapter_required",
+      "limitation": "Provider ACL remains authoritative"
+    },
+    {
+      "surface": "windows",
+      "label": "Open With",
+      "route": "cgx.object_context",
+      "relationship": "adapter_required",
+      "limitation": "Verified contextual launcher needed"
+    },
+    {
+      "surface": "windows",
+      "label": "Open",
+      "route": "cgx.object_context",
+      "relationship": "adapter_required",
+      "limitation": "Verified contextual launcher needed"
+    },
+    {
+      "surface": "windows",
+      "label": "Send To",
+      "route": "sources.envelope",
+      "relationship": "adapter_required",
+      "limitation": "Stage only, not admission"
+    },
+    {
+      "surface": "windows",
+      "label": "Drag and drop",
+      "route": "sources.envelope",
+      "relationship": "adapter_required",
+      "limitation": "Stage only, not admission"
+    },
+    {
+      "surface": "windows",
+      "label": "Search",
+      "route": "definitions.search",
+      "relationship": "partial_overlap",
+      "limitation": "Index is not semantic proof"
+    },
+    {
+      "surface": "windows",
+      "label": "Shortcut",
+      "route": "cgx.object_context",
+      "relationship": "partial_overlap",
+      "limitation": "Verify target identity"
+    },
+    {
+      "surface": "web",
+      "label": "URL",
+      "route": "cgx.object_context",
+      "relationship": "adapter_required",
+      "limitation": "Verify URL and context; no automatic fetch"
+    },
+    {
+      "surface": "android",
+      "label": "Open with",
+      "route": "cgx.object_context",
+      "relationship": "adapter_required",
+      "limitation": "Verify URI and scoped access"
+    },
+    {
+      "surface": "android",
+      "label": "Share",
+      "route": "sources.envelope",
+      "relationship": "adapter_required",
+      "limitation": "Explicit destination and rights; stage only"
+    },
+    {
+      "surface": "git",
+      "label": "History",
+      "route": "receipts.list",
+      "relationship": "partial_overlap",
+      "limitation": "Commit history is not DBR"
+    },
+    {
+      "surface": "drive",
+      "label": "Version history",
+      "route": "receipts.list",
+      "relationship": "partial_overlap",
+      "limitation": "Retention differs from DBR"
+    },
+    {
+      "surface": "drive",
+      "label": "File details",
+      "route": "cgx.object_context",
+      "relationship": "partial_overlap",
+      "limitation": "Provider ID is distinct"
+    },
+    {
+      "surface": "plugin",
+      "label": "Capability catalogue",
+      "route": "interface.capabilities",
+      "relationship": "partial_overlap",
+      "limitation": "Advertised tools do not grant authority"
+    },
+    {
+      "surface": "cgx",
+      "label": "DBR receipt list",
+      "route": "receipts.list",
+      "relationship": "exact_equivalent",
+      "limitation": "Read-only intent; verify actual receipts"
+    },
+    {
+      "surface": "cgx",
+      "label": "Object inspector",
+      "route": "cgx.object_context",
+      "relationship": "exact_equivalent",
+      "limitation": "Read-only intent; verify identity and access"
+    },
+    {
+      "surface": "cgx",
+      "label": "Social Space",
+      "route": "cgx.object_context",
+      "relationship": "adapter_required",
+      "limitation": "ProfileSpace projection; preserve privacy"
+    }
+  ],
   "routes": {
     "interface.help": {
       "state": "workflow",

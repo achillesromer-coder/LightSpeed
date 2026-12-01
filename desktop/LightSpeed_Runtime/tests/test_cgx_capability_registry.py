@@ -272,3 +272,117 @@ def test_hydration_builds_one_snapshot(monkeypatch):
         expected_composition_sha256=c["composition_sha256"],selected_skills=keys,
         scope_revision="fixture",max_bytes=100000,authorise=lambda *a:True)
     assert set(raw)==set(keys) and calls==["Achilles"]
+
+
+def test_external_capability_equivalence_preserves_authority():
+    from lightspeed_runtime.cgx_capability_registry import resolve_external_capability
+    result = resolve_external_capability("WINDOWS", " Previous   Versions ")
+    assert result["route_id"] == "receipts.list"
+    assert result["relationship"] == "partial_overlap"
+    assert result["status"] == "REVIEW_REQUIRED"
+    assert not result["execution_authorized"] and not result["authority_transfer"]
+    assert result["provider_available"] is None
+    assert resolve_external_capability("cgx", "Object inspector")["status"] == "READ_ONLY_INTENT_RESOLVED"
+    assert resolve_external_capability("windows", "Open With")["status"] == "REVIEW_REQUIRED"
+    assert resolve_external_capability("unknown", "admin")["route_id"] is None
+
+
+def test_external_capability_duplicate_and_unknown_route_fail_closed():
+    import copy
+    import pytest
+    from lightspeed_runtime.cgx_capability_registry import validate_capability_routes
+    registry = load_capability_routes()
+    for mutation in ("duplicate", "unknown"):
+        changed = copy.deepcopy(registry)
+        rows = changed["external_capability_equivalence"]
+        if mutation == "duplicate":
+            rows.append(dict(rows[0], label=" PREVIOUS VERSIONS "))
+        else:
+            rows[0]["route"] = "not.registered"
+        with pytest.raises(CapabilityRegistryError):
+            validate_capability_routes(changed)
+
+
+def test_external_capability_handshake_projects_without_dispatch():
+    from lightspeed_runtime.cgx_plugin_control import build_context_envelope
+    envelope = build_context_envelope("Achilles", {"operation":"review","subject":"object history",
+        "external_capability":{"surface":"windows","label":"Previous Versions"}})
+    execution = envelope["execution"]
+    assert execution["capabilities"] == []
+    assert execution["external_capability_equivalence"]["route_id"] == "receipts.list"
+    assert execution["external_capability_equivalence"]["execution_authorized"] is False
+
+def _resident_fixture():
+    import json
+    from lightspeed_runtime.cgx_object_context import twin_source_review_index
+    from lightspeed_runtime.cgx_capability_registry import bind_resident_object_proposal
+    index = twin_source_review_index()
+    twin = next(iter(index["references"]))
+    raw = lambda value: json.dumps(value, sort_keys=True).encode()
+    args = {"source": ("Exact registered twin: " + twin + "\n").encode(),
+            "proposal": raw({"domain_function": "/object " + twin, "verbatim_keep": [twin], "unsure": False}),
+            "review": raw({"verdict":"accept_for_review","reasons":["exact source occurrence"],"unsupported_claims":[]})}
+    binding = bind_resident_object_proposal(**args, task_id="resident-test", scope_revision="test-scope",
+        expected_index_sha256=index["review_sha256"], expected_occurrence_sha256=index["references"][twin]["occurrence_sha256"])
+    return args, binding
+
+
+def test_resident_proposal_executes_exact_registered_object():
+    from lightspeed_runtime.cgx_capability_registry import execute_resident_object_proposal
+    args, binding = _resident_fixture()
+    seen = []
+    def allow(value):
+        seen.append(value)
+        return value == binding
+    result, receipt = execute_resident_object_proposal(**args, binding=binding,
+        expected_binding_sha256=binding["binding_sha256"], authorise=allow)
+    assert result["resolved_twin_id"] == binding["twin_id"]
+    assert receipt["exact_ternary_readback"] and receipt["local_deterministic_read_performed"]
+    assert len(seen) >= 5
+    assert not receipt["canonical_mutation"] and not receipt["native_admitted"]
+    assert receipt["binding_ternary_root"] == binding["binding_ternary_root"]
+
+
+def test_resident_proposal_denied_or_revoked():
+    import pytest
+    from lightspeed_runtime.cgx_capability_registry import execute_resident_object_proposal
+    args, binding = _resident_fixture()
+    for cutoff in (0, 2, 4):
+        seen = []
+        def allow(value):
+            seen.append(value)
+            return len(seen) <= cutoff
+        with pytest.raises(PermissionError):
+            execute_resident_object_proposal(**args, binding=binding,
+                expected_binding_sha256=binding["binding_sha256"], authorise=allow)
+
+
+def test_resident_proposal_rejects_tampering_and_untyped_work():
+    import json, pytest
+    from lightspeed_runtime.cgx_capability_registry import execute_resident_object_proposal
+    args, binding = _resident_fixture()
+    changes = [
+        {"source": args["source"] + b" altered"},
+        {"source": b"unrelated"},
+        {"proposal": json.dumps({"domain_function":"run arbitrary commands","unsure":False}).encode()},
+        {"review": b'{"verdict":"reject","reasons":[],"unsupported_claims":[]}'},
+        {"review": b'{"verdict":"accept_for_review","verdict":"hold","reasons":[],"unsupported_claims":[]}'},
+    ]
+    for change in changes:
+        with pytest.raises(CapabilityRegistryError):
+            execute_resident_object_proposal(**{**args, **change}, binding=binding,
+                expected_binding_sha256=binding["binding_sha256"], authorise=lambda _:pytest.fail("unbound call"))
+    with pytest.raises(CapabilityRegistryError):
+        execute_resident_object_proposal(**args, binding=dict(binding,route_id="local.supervise"),
+            expected_binding_sha256=binding["binding_sha256"], authorise=lambda _:True)
+
+
+def test_resident_proposal_rejects_stale_occurrence():
+    import pytest
+    from lightspeed_runtime.cgx_capability_registry import bind_resident_object_proposal, execute_resident_object_proposal
+    from lightspeed_runtime.cgx_object_context import CGXObjectContextError
+    args, binding = _resident_fixture()
+    stale = bind_resident_object_proposal(**args,task_id=binding["task_id"],scope_revision=binding["scope_revision"],
+        expected_index_sha256=binding["index_sha256"],expected_occurrence_sha256="0"*64)
+    with pytest.raises(CGXObjectContextError):
+        execute_resident_object_proposal(**args,binding=stale,expected_binding_sha256=stale["binding_sha256"],authorise=lambda _:True)
