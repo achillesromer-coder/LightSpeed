@@ -1815,3 +1815,49 @@ def test_supervised_floor_preflight_rejection_is_terminal(tmp_path, monkeypatch)
     monkeypatch.setattr(consumer, "_mark_floor_uncertain", lambda *_: None)
     with pytest.raises(ls_go_job_consumer.FloorExecutionUncertain):
         consumer._run_floor_supervised(job_id=601, floor="Smith", allow_heavy=False, receipt_target="neo")
+
+@pytest.mark.parametrize("variant", ["valid", "unknown", "done_false", "counter_mismatch", "within_budget", "wrong_limit", "tool_calls", "wrong_claim"])
+def test_supervised_floor_measured_budget_rejection_never_replays(tmp_path: Path, monkeypatch, variant):
+    shell = tmp_path / "App"
+    configure_shell(shell)
+    db = configure_db(tmp_path / "work.db")
+    with sqlite3.connect(db.path) as conn:
+        conn.execute("INSERT INTO tasks (id,status,metadata_json) VALUES (501,'queued','{}')")
+        conn.execute("INSERT INTO jobs (id,job_type,status,params_json,metadata_json,task_id) VALUES (601,'ls_go_command','pending',?,'{}',501)",
+                     (json.dumps({"command_id":"GO-MEASURED-BUDGET", "action_type":"local_floor_wakeup", "floor":"Neo"}),))
+    consumer = ls_go_job_consumer.LSGoJobConsumer(shell, db=db)
+    assert consumer._claim_job(601, expected_job=consumer.pending_jobs()[0])
+    claim = consumer._execution_claims[601]
+    path = tmp_path / "floor.json"
+    receipt = {
+        "status":"blocked","floor":"Neo","receipt_path":str(path),"dry_run":False,
+        "execution_claim_id":claim["claim_id"],"server_outcome_uncertain":False,
+        "error":"total token postflight ceiling exceeded or Ollama counters are unavailable",
+        "usage_accounting":{"state":"MEASURED_OLLAMA_RESPONSE","prompt_tokens":2483,"completion_tokens":220,
+            "total_tokens":2703,"ollama_generate_attempts":1,"tool_calls":0,
+            "tool_call_scope":"model_function_tools_not_exposed_by_local_generate","budget_enforced":False},
+        "response":{"done":True,"prompt_eval_count":2483,"eval_count":220},
+        "prompt_preflight":{"utf8_bytes":6913,"ceiling":7000,"state":"within_ceiling","hard_token_limit":False},
+        "total_token_postflight":{"ceiling":2048,"state":"exceeded","hard_generation_limit":False},
+        "source_excerpt_char_cap":600,"request_overrides":{"num_predict":1024},
+    }
+    if variant=="unknown": receipt["server_outcome_uncertain"]=True
+    if variant=="done_false": receipt["response"]["done"]=False
+    if variant=="counter_mismatch": receipt["response"]["eval_count"]=221
+    if variant=="within_budget": receipt["usage_accounting"].update(prompt_tokens=100,completion_tokens=20,total_tokens=120); receipt["response"].update(prompt_eval_count=100,eval_count=20)
+    if variant=="wrong_limit": receipt["total_token_postflight"]["ceiling"]=3000
+    if variant=="tool_calls": receipt["usage_accounting"]["tool_calls"]=1
+    if variant=="wrong_claim": receipt["execution_claim_id"]="wrong"
+    path.write_text(json.dumps(receipt),encoding="utf-8")
+    class Child:
+        returncode=1
+        def communicate(self,timeout=None):
+            return json.dumps({"status":"blocked","receipt_path":str(path)}),None
+    monkeypatch.setattr(ls_go_job_consumer.subprocess,"Popen",lambda *a,**kw:Child())
+    if variant=="valid":
+        assert consumer._run_floor_supervised(job_id=601,floor="Neo",allow_heavy=False,receipt_target="neo")==receipt
+        assert not consumer._stop.is_set()
+    else:
+        monkeypatch.setattr(consumer,"_mark_floor_uncertain",lambda *_:None)
+        with pytest.raises(ls_go_job_consumer.FloorExecutionUncertain):
+            consumer._run_floor_supervised(job_id=601,floor="Neo",allow_heavy=False,receipt_target="neo")

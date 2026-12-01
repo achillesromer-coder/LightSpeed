@@ -48,6 +48,48 @@ FLOOR_NATIVE_BUDGET = {
 }
 
 
+def measured_floor_budget_rejection(receipt: dict[str, Any], budget: dict[str, Any]) -> bool:
+    """Prove a finished, rejected inference, never a successful execution.
+
+    Called only after the exact floor, receipt path and execution claim have
+    been matched. Missing counters, incomplete responses, and ambiguous
+    cancellation remain recovery holds. No budget is increased.
+    """
+    if type(receipt) is not dict or budget != FLOOR_NATIVE_BUDGET:
+        return False
+    usage = receipt.get("usage_accounting")
+    response = receipt.get("response")
+    prompt = receipt.get("prompt_preflight")
+    postflight = receipt.get("total_token_postflight")
+    overrides = receipt.get("request_overrides")
+    if not all(type(x) is dict for x in (usage, response, prompt, postflight, overrides)):
+        return False
+    pt, ct, total = (usage.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
+    return (
+        receipt.get("status") == "blocked"
+        and receipt.get("dry_run") is False
+        and receipt.get("server_outcome_uncertain") is False
+        and receipt.get("error") == "total token postflight ceiling exceeded or Ollama counters are unavailable"
+        and usage.get("state") == "MEASURED_OLLAMA_RESPONSE"
+        and all(type(x) is int and x >= 0 for x in (pt, ct, total))
+        and total == pt + ct and total > budget["total_token_postflight_ceiling"]
+        and response.get("done") is True
+        and type(response.get("prompt_eval_count")) is int and response["prompt_eval_count"] == pt
+        and type(response.get("eval_count")) is int and response["eval_count"] == ct
+        and type(usage.get("ollama_generate_attempts")) is int and usage["ollama_generate_attempts"] == 1
+        and type(usage.get("tool_calls")) is int and usage["tool_calls"] == budget["model_function_tool_calls"]
+        and usage.get("tool_call_scope") == "model_function_tools_not_exposed_by_local_generate"
+        and usage.get("budget_enforced") is False
+        and postflight == {"ceiling": budget["total_token_postflight_ceiling"],
+                           "state": "exceeded", "hard_generation_limit": False}
+        and type(prompt.get("utf8_bytes")) is int and 0 < prompt["utf8_bytes"] <= budget["prompt_utf8_byte_ceiling"]
+        and prompt.get("ceiling") == budget["prompt_utf8_byte_ceiling"]
+        and prompt.get("state") == "within_ceiling" and prompt.get("hard_token_limit") is False
+        and receipt.get("source_excerpt_char_cap") == budget["source_excerpt_char_cap"]
+        and overrides.get("num_predict") == budget["requested_completion_token_cap"]
+    )
+
+
 class FloorExecutionUncertain(RuntimeError):
     """The client was stopped, but server completion/cancellation is unknown."""
 
@@ -1078,8 +1120,8 @@ class LSGoJobConsumer:
                 raise FloorExecutionUncertain(
                     "floor client stopped; Ollama server outcome unverified; retain running claim for recovery"
                 ) from exc
-        # Exit 1 can mean a durable pre-inference rejection, not an unknown run.
-        # All other nonzero exits remain uncertain.
+        # Exit 1 can mean a durable pre-inference or measured postflight rejection.
+        # Other nonzero exits remain uncertain.
         if child.returncode not in (0, 1):
             self._hold_floor_uncertain(job_id, "floor_child_nonzero_exit")
         try:
@@ -1095,6 +1137,8 @@ class LSGoJobConsumer:
                 or receipt.get("status") != summary.get("status")):
             self._hold_floor_uncertain(job_id, "floor_receipt_identity_mismatch")
         if child.returncode == 1:
+            if measured_floor_budget_rejection(receipt, budget):
+                return receipt
             usage = receipt.get("usage_accounting")
             if not (receipt.get("status") == "blocked"
                     and receipt.get("dry_run") is False
