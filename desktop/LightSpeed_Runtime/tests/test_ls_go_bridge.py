@@ -2251,3 +2251,42 @@ def test_pinned_atlas_carrier_owner_session(tmp_path,monkeypatch):
     assert client.get(url,params=params,headers=headers).status_code==409
     sessions.revoke(token)
     assert client.get(url,params=params,headers=headers).status_code==403
+
+@pytest.mark.parametrize("variant", ["valid", "digest", "wrong_task", "wrong_params", "running", "duplicate", "action", "no_job"])
+def test_native_index_recovers_pre_authority_archival_link(tmp_path, variant):
+    database=CommandFixtureDatabase(tmp_path/"archive.db")
+    path=tmp_path/"queue.jsonl"
+    e={k:v for k,v in command_payload(command_id="ARCHIVE-EARLY").items() if k in {
+        "schema_version","command_id","source","title","instruction","target_floor","oversight_floor",
+        "priority","execution_mode","proof_required","public_safe"}}
+    e.update(accepted_utc="2026-07-19T00:00:00Z",state="queued")
+    digest=ls_go_bridge._canonical_sha256({k:v for k,v in ls_go_bridge._command_contract(e).items() if k in e})
+    if variant=="action":e["action_type"]="local_floor_wakeup"
+    if variant=="digest":digest="a"*64
+    raw=(json.dumps(e)+"\n").encode()
+    path.write_bytes(raw)
+    idx=ls_go_bridge._PersistentCommandEnvelopeIndex(database,path)
+    st=path.stat()
+    with database.get_connection() as c:
+        status="running" if variant=="running" else "completed"
+        c.execute("INSERT INTO tasks (id,status,description,metadata_json) VALUES (1,?,?,?)",
+                  (status,"changed" if variant=="wrong_task" else e["instruction"],json.dumps({"command_id":e["command_id"]})))
+        params={k:e[k] for k in ("command_id","instruction","execution_mode","oversight_floor")}
+        if variant=="wrong_params":params["instruction"]="changed"
+        if variant!="no_job":
+            c.execute("INSERT INTO jobs (id,job_type,task_id,status,params_json) VALUES (1,'ls_go_command',1,?,?)",(status,json.dumps(params)))
+        if variant=="duplicate":
+            c.execute("INSERT INTO jobs (id,job_type,task_id,status,params_json) VALUES (2,'ls_go_command',1,?,?)",(status,json.dumps(params)))
+        c.execute("INSERT INTO ls_go_command_identities (command_id,canonical_payload_sha256,queue_state,queue_occurrence_count,first_queue_offset,last_queue_offset,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+                  (e["command_id"],digest,"queued",1,0,len(raw),"old","old"))
+        c.execute("INSERT INTO ls_go_command_queue_state (queue_key,queue_path,device,inode,indexed_offset,observed_size,observed_mtime_ns,complete,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (idx.QUEUE_KEY,str(path.absolute()),st.st_dev,st.st_ino,len(raw),len(raw),st.st_mtime_ns,1,"old"))
+    report=idx.synchronize()
+    assert report.get("archival_links_repaired",0)==int(variant=="valid")
+    assert idx.synchronize().get("archival_links_repaired",0)==0
+    assert path.read_bytes()==raw
+    with database.get_connection() as c:
+        row=c.execute("SELECT canonical_payload_sha256,task_id,job_id FROM ls_go_command_identities").fetchone()
+        assert tuple(row)==(digest,1,1) if variant=="valid" else tuple(row)==(digest,None,None)
+        assert c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]==(0 if variant=="no_job" else 2 if variant=="duplicate" else 1)
+        assert c.execute("SELECT status FROM tasks").fetchone()[0]==status

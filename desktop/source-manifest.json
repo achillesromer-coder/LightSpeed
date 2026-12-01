@@ -3296,9 +3296,9 @@
       "sha256": "8efc3372e032bcb1c156c93aa67b7fbe77a63ee696b77e021cd74be6a29a7f50"
     },
     {
-      "bytes": 122078,
+      "bytes": 128457,
       "path": "LightSpeed_Runtime/lightspeed_runtime/ls_go_bridge.py",
-      "sha256": "8f8ce881987f463f4388bceb25baeec947dc1ae5fa8fd3c1a7e9cce06944e908"
+      "sha256": "038045d19eb6eaf0bfb922c8d961205c05b998c1d66fe0443739934b7883e3b3"
     },
     {
       "bytes": 11584,
@@ -3506,9 +3506,9 @@
       "sha256": "0dd8802798ec34c6f90a7ea18da001d71da34603af67f1f651e2d4aeb9e57db0"
     },
     {
-      "bytes": 91987,
+      "bytes": 95075,
       "path": "LightSpeed_Runtime/tests/test_ls_go_bridge.py",
-      "sha256": "2c68de37c8b973a037d43d62d5a141dea9eddc3160129abdd1a8ff9d50b0f012"
+      "sha256": "1a31b558ca4994aa448d837a23dd91b5fc798c2a9e68f73d30f8c0b81b4ff5e1"
     },
     {
       "bytes": 8601,
