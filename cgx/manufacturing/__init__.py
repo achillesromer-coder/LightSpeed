@@ -77,3 +77,49 @@ from .volumetric import (
     load_volumetric_kernel,
     resolve_volumetric_topology,
 )
+
+# Source-bound digital review services; no native admission or physical actuation.
+from .review_gate import compile_review as review_printspace_sequence, review_existing_manufacturing_ir
+from .composition import compile_geometry_composition
+from .exact_contact import exact_convex_contact, ContactHold
+from .interface_qualification import plan_interface_witnesses
+from .solid_metrics import exact_nominal_convex_metrics, measure_composite_nominal
+from .tolerance_clearance import screen_static_tolerances
+from .digital_service_stack import compile_digital_service_stack, verify_digital_service_stack_backwards
+from .cross_domain_emulation import run_cross_domain_emulation, equation_kernel_fingerprint
+__all__.extend([
+    "review_printspace_sequence", "review_existing_manufacturing_ir",
+    "compile_geometry_composition", "exact_convex_contact", "ContactHold",
+    "plan_interface_witnesses", "exact_nominal_convex_metrics", "measure_composite_nominal",
+    "screen_static_tolerances", "compile_digital_service_stack", "verify_digital_service_stack_backwards",
+    "run_cross_domain_emulation", "equation_kernel_fingerprint",
+])
+
+# Existing non-actuating factory and source-addressed carrier review APIs.
+from .virtual_factory import (
+    load_catalogue as load_virtual_factory_catalogue,
+    compile_scene as compile_virtual_factory_scene,
+    reverse_scene as reverse_virtual_factory_scene,
+    sweep_scenarios as sweep_virtual_factory_scenarios,
+)
+from .printspace_cgx import (
+    build_bundle as build_printspace_cgx_bundle,
+    check_bundle as verify_printspace_cgx_bundle,
+    h0_handshake as printspace_cgx_h0,
+    hydrate as hydrate_printspace_cgx,
+    pack_lite as pack_printspace_cgx_lite,
+    unpack_lite as unpack_printspace_cgx_lite,
+    verify_back_down as verify_printspace_cgx_back_down,
+    project_space_context as project_printspace_shared_facet,
+    verify_space_context_back_down as verify_printspace_shared_facet_back_down,
+)
+from .printspace_host_preflight import prepare_r0_host_review, verify_r0_host_review_back_down
+__all__.extend([
+    "load_virtual_factory_catalogue", "compile_virtual_factory_scene",
+    "reverse_virtual_factory_scene", "sweep_virtual_factory_scenarios",
+    "build_printspace_cgx_bundle", "verify_printspace_cgx_bundle",
+    "printspace_cgx_h0", "hydrate_printspace_cgx", "pack_printspace_cgx_lite",
+    "unpack_printspace_cgx_lite", "verify_printspace_cgx_back_down",
+    "project_printspace_shared_facet", "verify_printspace_shared_facet_back_down",
+    "prepare_r0_host_review", "verify_r0_host_review_back_down",
+])

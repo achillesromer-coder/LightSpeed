@@ -1,12 +1,24 @@
 import "./osShell.css";
+import "./cgxGeneratedGui.css";
+import "./cgxImmersiveHomebase.css";
+import { mountCgxImmersiveHomebase } from "./cgxImmersiveHomebase";
+import "./cgxAchillesLocalShell.css";
+import { mountAchillesLocalShell } from "./cgxAchillesLocalShell";
+import cgxStudioSource from "../../../docs/architecture/CGX_UNISPACE_GO_FIVE_FACET_INTERFACE_20261122.json?raw";
+import { compileCgxGeneratedGui, mountCgxGeneratedGui } from "./cgxGeneratedGui";
 import { DEFAULT_DESKTOP_ORIGIN, readDesktopStatus, type Floor } from "./desktopBridge";
 import {
   AGENT_ROLES,
   inferWorkflowStage,
+  initialShellPanels,
+  toggleShellPanel,
+  type ShellPanelState,
   normalizeShellView,
   routeOperationalFloor,
   SHELL_SCHEMA,
   SHELL_VIEWS,
+  UNISPACE_FACETS,
+  resolveUniSpaceFacet,
   shellViewFromSearch,
   workflowStage,
   WORKFLOW_STAGES,
@@ -35,7 +47,7 @@ const readState = (): ShellState => {
       ? parsed.activeAgent as Floor
       : defaultState.activeAgent;
     return {
-      activeView: shellViewFromSearch(window.location.search, parsed.activeView),
+      activeView: shellViewFromSearch(window.location.search, window.location.hash.slice(1) || parsed.activeView),
       activeAgent: floor,
       focusMode: Boolean(parsed.focusMode),
     };
@@ -65,6 +77,9 @@ const setActiveView = (view: ShellView): void => {
   if (button && !button.classList.contains("active")) button.click();
   writeState({ activeView: view });
   document.body.dataset.lsWorkspace = view;
+  document.body.dataset.lsSpace = "unispace";
+  const context = document.getElementById("ls-os-space-context");
+  if (context) context.textContent = "UniSpace · one canonical workspace";
 };
 
 const setActiveAgent = (floor: Floor, focusInstruction = false): void => {
@@ -129,7 +144,7 @@ const makeStatusStrip = (): HTMLElement => {
     <div><span class="ls-os-status-dot stable"></span><strong>Neo operational head</strong><small>specialist-agent orchestration</small></div>
     <div><span class="ls-os-status-dot guarded"></span><strong>Achilles oversight</strong><small>evidence · canon · release gate</small></div>
     <div><span class="ls-os-status-dot private"></span><strong>De Sporte</strong><small>private persistence sidecar · metadata only</small></div>
-    <button type="button" id="ls-os-palette-open" title="Open command palette (Ctrl/Cmd+K)">⌘K</button>
+    <button type="button" id="ls-os-palette-open" aria-controls="ls-os-palette" aria-expanded="false" title="Open command palette (Ctrl/Cmd+K)">⌘K</button>
   `;
   return strip;
 };
@@ -162,7 +177,7 @@ const makePalette = (): HTMLElement => {
   palette.innerHTML = `
     <div class="ls-os-palette-card" role="dialog" aria-modal="true" aria-label="UniSpace command palette">
       <div class="ls-os-palette-head"><strong>UniSpace</strong><span>LightSpeed toolkit</span><button type="button" data-ls-close aria-label="Close">×</button></div>
-      <input id="ls-os-palette-input" type="search" autocomplete="off" placeholder="Open workspace, select agent, or route an outcome…" />
+      <input id="ls-os-palette-input" type="search" autocomplete="off" placeholder="Find a space, workspace, agent, or route an outcome…" />
       <div id="ls-os-palette-results" class="ls-os-palette-results"></div>
     </div>
   `;
@@ -171,20 +186,51 @@ const makePalette = (): HTMLElement => {
   });
   palette.querySelector<HTMLButtonElement>("[data-ls-close]")?.addEventListener("click", () => closePalette());
   palette.querySelector<HTMLInputElement>("#ls-os-palette-input")?.addEventListener("input", () => renderPaletteResults());
+  palette.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePalette();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = Array.from(palette.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])"))
+      .filter((element) => element.getClientRects().length > 0);
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (!first || !last) { event.preventDefault(); return; }
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   return palette;
 };
+
+let palettePreviousFocus: HTMLElement | null = null;
 
 const openPalette = (): void => {
   const palette = document.getElementById("ls-os-palette");
   if (!palette) return;
+  if (palette.hidden) {
+    palettePreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
   palette.hidden = false;
+  document.getElementById("ls-os-palette-open")?.setAttribute("aria-expanded", "true");
   renderPaletteResults();
-  window.setTimeout(() => (document.getElementById("ls-os-palette-input") as HTMLInputElement | null)?.focus(), 0);
+  window.setTimeout(() => {
+    if (!palette.hidden) (document.getElementById("ls-os-palette-input") as HTMLInputElement | null)?.focus();
+  }, 0);
 };
 
-const closePalette = (): void => {
+const closePalette = (restoreFocus = true): void => {
   const palette = document.getElementById("ls-os-palette");
   if (palette) palette.hidden = true;
+  document.getElementById("ls-os-palette-open")?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) palettePreviousFocus?.focus();
+  palettePreviousFocus = null;
 };
 
 const renderPaletteResults = (): void => {
@@ -192,6 +238,9 @@ const renderPaletteResults = (): void => {
   const mount = document.getElementById("ls-os-palette-results");
   if (!input || !mount) return;
   const query = input.value.trim().toLowerCase();
+  const facetItems = UNISPACE_FACETS
+    .filter((facet) => !query || `${facet.label} ${facet.description}`.toLowerCase().includes(query))
+    .map((facet) => `<button type="button" data-palette-facet="${facet.id}"><span>Space</span><strong>${escapeText(facet.label)}</strong><small>${escapeText(facet.description)}</small></button>`);
   const viewItems = SHELL_VIEWS
     .filter((view) => !query || view.includes(query))
     .map((view) => `<button type="button" data-palette-view="${view}"><span>Workspace</span><strong>${view}</strong><small>Open ${view} workspace</small></button>`);
@@ -201,14 +250,25 @@ const renderPaletteResults = (): void => {
   const routeItem = query
     ? [`<button type="button" data-palette-route="true"><span>Neo route</span><strong>${escapeText(routeOperationalFloor(input.value))}</strong><small>Use this text as the command outcome and route it through Cognigrex.</small></button>`]
     : [];
-  mount.innerHTML = [...routeItem, ...viewItems, ...agentItems].slice(0, 14).join("");
+  mount.innerHTML = [...facetItems, ...routeItem, ...viewItems, ...agentItems].slice(0, 18).join("");
   mount.querySelectorAll<HTMLButtonElement>("[data-palette-view]").forEach((button) => button.addEventListener("click", () => {
     setActiveView(normalizeShellView(button.dataset.paletteView));
     closePalette();
   }));
+  mount.querySelectorAll<HTMLButtonElement>("[data-palette-facet]").forEach((button) => {
+    const facet = resolveUniSpaceFacet(button.dataset.paletteFacet);
+    if (!facet) return;
+    button.addEventListener("click", () => {
+      setActiveView(facet.view);
+      const indicator = document.getElementById("ls-os-space-context");
+      if (indicator) indicator.textContent = `${facet.label} · projection-only · ${facet.description}`;
+      document.body.dataset.lsSpace = facet.id;
+      closePalette();
+    });
+  });
   mount.querySelectorAll<HTMLButtonElement>("[data-palette-agent]").forEach((button) => button.addEventListener("click", () => {
     setActiveAgent(button.dataset.paletteAgent as Floor, true);
-    closePalette();
+    closePalette(false);
   }));
   mount.querySelector<HTMLButtonElement>("[data-palette-route]")?.addEventListener("click", () => {
     const text = input.value.trim();
@@ -221,7 +281,7 @@ const renderPaletteResults = (): void => {
       instruction.focus();
     }
     setActiveView("command");
-    closePalette();
+    closePalette(false);
   });
 };
 
@@ -280,6 +340,9 @@ const bindExistingSurface = (): void => {
       const view = normalizeShellView(button.dataset.view);
       writeState({ activeView: view });
       document.body.dataset.lsWorkspace = view;
+      document.body.dataset.lsSpace = "unispace";
+      const indicator = document.getElementById("ls-os-space-context");
+      if (indicator) indicator.textContent = "UniSpace · one canonical workspace";
     });
   });
 
@@ -314,6 +377,88 @@ const refreshRuntimeStatus = async (): Promise<void> => {
   }
 };
 
+
+/** Fold existing DOM surfaces, retaining their handlers, source bindings and IDs. */
+const installConvergenceChrome = (shell: HTMLElement): void => {
+  const rail = document.querySelector<HTMLElement>(".ls-os-rail");
+  const workflow = shell.querySelector<HTMLElement>(".ls-os-workflow");
+  const tabs = shell.querySelector<HTMLElement>(".tabs");
+  if (!rail || !workflow || !tabs || document.getElementById("ls-os-commandbar")) return;
+  rail.id = "ls-os-navigation";
+  let panels = initialShellPanels(window.matchMedia("(min-width: 1180px)").matches);
+  const bar = document.createElement("div");
+  bar.id = "ls-os-commandbar";
+  bar.className = "ls-os-commandbar";
+  bar.setAttribute("aria-label", "UniSpace global controls");
+  bar.innerHTML = `
+    <button type="button" data-shell-panel="navigation" aria-controls="ls-os-navigation">Navigation</button>
+    <strong>UniSpace</strong>
+    <button type="button" data-shell-action="search">Search</button>
+    <button type="button" data-shell-action="voice">Achilles / voice</button>
+    <button type="button" data-shell-action="profile">Profile</button>
+    <button type="button" data-shell-panel="inspector" aria-controls="ls-os-inspector">Inspector</button>
+  `;
+  shell.prepend(bar);
+  const inspector = document.createElement("aside");
+  inspector.id = "ls-os-inspector";
+  inspector.className = "ls-os-inspector";
+  inspector.setAttribute("aria-label", "UniSpace workflow and evidence inspector");
+  const title = document.createElement("h2");
+  title.textContent = "Operations inspector";
+  inspector.append(title, workflow);
+  const links = document.createElement("div");
+  links.className = "ls-os-inspector-links";
+  for (const [label, view] of [["Review queue", "activity"], ["Evidence and sources", "sources"], ["Objects / PrintSpace", "objects"], ["Connections", "system"]] as const) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.addEventListener("click", () => setActiveView(view));
+    links.append(b);
+  }
+  inspector.append(links);
+  tabs.before(inspector);
+  // The two pre-existing source-qualified projections remain intact and can
+  // be expanded in the central canvas. They are not duplicated or re-mounted.
+  for (const [id, label] of [["ls-cgx-immersive-homebase", "Spatial workspace"], ["ls-cgx-generated-gui", "Interface Studio and facet tools"]] as const) {
+    const existing = document.getElementById(id);
+    if (!existing) continue;
+    const disclosure = document.createElement("details");
+    disclosure.className = "ls-os-projection-disclosure";
+    const summary = document.createElement("summary");
+    summary.textContent = label;
+    existing.before(disclosure);
+    disclosure.append(summary, existing);
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = label;
+    button.addEventListener("click", () => { disclosure.open = true; summary.scrollIntoView({block:"nearest"}); summary.focus(); });
+    links.append(button);
+  }
+  const render = (): void => {
+    rail.hidden = !panels.navigation;
+    inspector.hidden = !panels.inspector;
+    document.body.dataset.lsNavigation = String(panels.navigation);
+    document.body.dataset.lsInspector = String(panels.inspector);
+    bar.querySelectorAll<HTMLButtonElement>("[data-shell-panel]").forEach(b => {
+      const key = b.dataset.shellPanel as keyof ShellPanelState;
+      b.setAttribute("aria-expanded", String(panels[key]));
+    });
+  };
+  bar.querySelectorAll<HTMLButtonElement>("[data-shell-panel]").forEach(b => b.addEventListener("click", () => {
+    panels = toggleShellPanel(panels, b.dataset.shellPanel as keyof ShellPanelState);
+    // The top bar always remains available, even when the old focus rail is hidden.
+    if (state.focusMode && panels.navigation) {
+      writeState({focusMode:false}); document.body.dataset.lsFocus = "false";
+    }
+    render();
+  }));
+  bar.querySelector("[data-shell-action=search]")?.addEventListener("click", openPalette);
+  bar.querySelector("[data-shell-action=profile]")?.addEventListener("click", () => setActiveView("activity"));
+  bar.querySelector("[data-shell-action=voice]")?.addEventListener("click", () => {
+    setActiveView("command");
+    document.getElementById("voice-grex")?.focus();
+  });
+  render();
+};
+
 const installShell = (): void => {
   if (document.documentElement.dataset.lsOsShell === SHELL_SCHEMA) return;
   const shell = document.querySelector<HTMLElement>(".shell");
@@ -329,6 +474,41 @@ const installShell = (): void => {
   shell.prepend(makeStatusStrip());
   document.body.append(makePalette());
 
+  // Mount the existing source-qualified .cgx Interface Studio projection inside
+  // the SAME UniSpace shell. It never replaces legacy views or hosts a runtime.
+  const tabRail = shell.querySelector<HTMLElement>(".tabs");
+  if (tabRail) {
+    const generated = document.createElement("section");
+    generated.id = "ls-cgx-generated-gui";
+    generated.className = "ls-cgx-generated-gui";
+    generated.setAttribute("aria-label", "Generated Cognigrex FileSpace operator interface");
+    tabRail.after(generated);
+    // AR-first spatial workspace is a continuous overlay over the exact same
+    // generated Studio facet plan, not a second runtime or a second root.
+    const spatial = document.createElement("section");
+    spatial.id = "ls-cgx-immersive-homebase";
+    spatial.setAttribute("aria-label", "AR-first spatial Cognigrex home base");
+    tabRail.after(spatial);
+    try {
+      mountCgxImmersiveHomebase(
+        spatial,
+        compileCgxGeneratedGui(cgxStudioSource),
+        (view) => setActiveView(view),
+      );
+    } catch {
+      spatial.textContent = "Spatial layout held: source schema or local view invalid. Existing UniSpace workspaces remain operational.";
+      spatial.dataset.sourceState = "held";
+    }
+    try {
+      mountCgxGeneratedGui(generated, cgxStudioSource, (view) => setActiveView(view));
+    } catch {
+      // A damaged or unqualified contract must never prevent the old shell
+      // from loading; there is no auto-fetch, execution or silent fallback.
+      generated.textContent = "Generated .cgx layout held: review the source schema. Existing UniSpace views remain available.";
+      generated.dataset.sourceState = "held";
+    }
+  }
+
   const heading = shell.querySelector(".topbar h1");
   if (heading) heading.textContent = "UniSpace";
   const eyebrow = shell.querySelector(".topbar .eyebrow");
@@ -336,7 +516,27 @@ const installShell = (): void => {
   const lede = shell.querySelector(".topbar .lede");
   if (lede) lede.textContent = "Your Cognigrex workspace for .cgx objects, local tools and evidence. Neo coordinates specialist agents through LightSpeed; Achilles governs evidence and release.";
 
+  const contextLine = document.createElement("p");
+  contextLine.id = "ls-os-space-context";
+  contextLine.setAttribute("role", "status");
+  contextLine.textContent = "UniSpace · one canonical workspace";
+  contextLine.style.cssText = "font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4";
+  shell.querySelector(".topbar .lede")?.after(contextLine);
+
+  // Ancillary SystemSpace projection of the existing Achilles localhost shell.
+  // It never replaces desktopBridge (8765), controls the service or adds a root.
+  const systemView = document.querySelector<HTMLElement>("#view-system");
+  if (systemView && !document.getElementById("ls-achilles-local-oversight")) {
+    const oversight = document.createElement("article");
+    oversight.id = "ls-achilles-local-oversight";
+    oversight.className = "ls-achilles-local-panel";
+    oversight.setAttribute("aria-label", "Achilles local agent oversight endpoint");
+    systemView.prepend(oversight);
+    mountAchillesLocalShell(oversight);
+  }
+
   alignLegacySurfaceCopy(shell);
+  installConvergenceChrome(shell);
   bindExistingSurface();
   setActiveView(state.activeView);
   setActiveAgent(state.activeAgent);
@@ -358,7 +558,7 @@ const installShell = (): void => {
       return;
     }
     if (event.key === "Escape") closePalette();
-    if ((event.ctrlKey || event.metaKey) && /^[1-5]$/.test(event.key)) {
+    if ((event.ctrlKey || event.metaKey) && /^[1-6]$/.test(event.key)) {
       event.preventDefault();
       setActiveView(SHELL_VIEWS[Number(event.key) - 1] || "command");
     }

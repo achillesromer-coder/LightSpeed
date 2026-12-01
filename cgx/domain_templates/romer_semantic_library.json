@@ -887,5 +887,705 @@
         "representing current expenditure as eligible company R&D expenditure without professional determination"
       ]
     }
+  },
+  "programme_walkthrough_contract": {
+    "schema": "CGX-ROMER-WALKTHROUGH/0.1",
+    "state": "review-projection",
+    "parent": "cgx:root:cognigrex",
+    "domain": "cgx:domain:romer",
+    "grex": "grex:romer-emassc",
+    "selector": "Römer-Grex",
+    "source_revision": "8579bfaefd37359856f51a2c42e6dd5aa679d2d7",
+    "authority": {
+      "native_admitted": false,
+      "execution_authorized": false,
+      "canonical_write": false,
+      "public_release": false,
+      "physical_qualification": false
+    },
+    "rule": "View keys are lookup hints, not minted object IDs; resolve exact sources, variants, owners and authority through existing libraries before use. Related entries are review crosswalks, not asserted dependency or ownership edges.",
+    "sources": {
+      "2023": {
+        "title": "Römer Industries - 2023.pdf",
+        "class": "historical source",
+        "binding": "title-only; original bytes not hydrated"
+      },
+      "2025": {
+        "title": "Romer Industries Pty Ltd Business Plan.pdf",
+        "class": "historical source",
+        "binding": "title-only; original bytes not hydrated"
+      },
+      "2026": {
+        "title": "PublisDossier_Romer_Industries_Investor_FINAL_2026-11-13.cgx.html",
+        "class": "non-confidential portfolio",
+        "binding": "title-only; original bytes not hydrated"
+      },
+      "registry": {
+        "title": "Existing CGX semantic family and component atlas",
+        "class": "source registry",
+        "binding": "resolve at current revision"
+      },
+      "registry-review": {
+        "title": "Historical programme reference",
+        "class": "recovery candidate",
+        "binding": "original specification unresolved"
+      }
+    },
+    "facets": {
+      "file_space": "Original sources and configuration identity",
+      "data_space": "Exact claims, tests, measurements and DBR",
+      "intelligence_space": "Reasoning, hypothesis and falsification",
+      "print_space": "Geometry, BOM and fabrication review",
+      "social_space": "Accountability, consent, rights and collaboration"
+    },
+    "programmes": [
+      {
+        "key": "rfs",
+        "title": "RFS",
+        "pillar": "Engineering",
+        "evidence_stage": "computed",
+        "owner_hint": "emassc",
+        "module_hint": "rfs",
+        "shortcall": "sweep",
+        "route": "science.rfs_emff_sweep",
+        "next": "Calibrated material-response baseline, negative controls and independent repeatability.",
+        "related": [
+          "emff",
+          "free-flow"
+        ],
+        "sources": [
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "emff",
+        "title": "EMFF",
+        "pillar": "Engineering",
+        "evidence_stage": "computed",
+        "owner_hint": "emassc",
+        "module_hint": "emff",
+        "shortcall": "sweep",
+        "route": "science.rfs_emff_sweep",
+        "next": "Calibrated field maps and material transport comparator, thermal and current traces.",
+        "related": [
+          "rfs",
+          "free-flow"
+        ],
+        "sources": [
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "free-flow",
+        "title": "Free Flow Energy",
+        "pillar": "Engineering",
+        "evidence_stage": "planned",
+        "owner_hint": "romer",
+        "module_hint": "free-flow",
+        "shortcall": "twin",
+        "route": "cgx.object_context",
+        "next": "Bench cycling, pulse delivery, thermal and electrical safety.",
+        "related": [
+          "solar-hull"
+        ],
+        "sources": [
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "solar-hull",
+        "title": "Solar Hull",
+        "pillar": "Engineering",
+        "evidence_stage": "planned",
+        "owner_hint": "romer",
+        "module_hint": "solar-hull",
+        "shortcall": "twin",
+        "route": "cgx.object_context",
+        "next": "Recover 22-test matrix and bind each coupon to measurement and configuration.",
+        "related": [
+          "free-flow",
+          "pc01"
+        ],
+        "sources": [
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "mark-iii",
+        "title": "Mark III",
+        "pillar": "Space",
+        "evidence_stage": "architecture",
+        "owner_hint": "romer",
+        "module_hint": "mark-luke",
+        "shortcall": "twin",
+        "route": "cgx.object_context",
+        "next": "Recover exact assembly CAD/BOM/ICD and reconcile historical transport vs current interaction role.",
+        "related": [
+          "rfs",
+          "emff",
+          "free-flow",
+          "solar-hull",
+          "mark-v"
+        ],
+        "sources": [
+          "2023",
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "mark-v",
+        "title": "Mark V",
+        "pillar": "Space",
+        "evidence_stage": "architecture",
+        "owner_hint": "romer",
+        "module_hint": "mark-luke",
+        "shortcall": "twin",
+        "route": "cgx.object_context",
+        "next": "Attach/identify/communicate/display/custody configuration, sensor and environmental qualification.",
+        "related": [
+          "mark-iii"
+        ],
+        "sources": [
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "luke",
+        "title": "Luke / Logistics",
+        "pillar": "Space",
+        "evidence_stage": "architecture",
+        "owner_hint": "romer",
+        "module_hint": "mark-luke",
+        "shortcall": "luke",
+        "route": "cgx.cross_analysis",
+        "next": "Validate trajectory and controlled transfer feasibility; distinguish Luke II/IV configurations.",
+        "related": [
+          "mark-iii",
+          "john",
+          "intersol"
+        ],
+        "sources": [
+          "2023",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "mission",
+        "title": "M1 → M16",
+        "pillar": "Space",
+        "evidence_stage": "long-horizon",
+        "owner_hint": "romer",
+        "module_hint": "mission",
+        "shortcall": "mission",
+        "route": "cgx.cross_analysis",
+        "next": "Close Mission 1 prerequisites; do not invent intermediate M6–M15 missions.",
+        "related": [
+          "mark-iii",
+          "mark-v",
+          "luke"
+        ],
+        "sources": [
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "intersol",
+        "title": "InterSol",
+        "pillar": "Infrastructure",
+        "evidence_stage": "computed",
+        "owner_hint": "romer",
+        "module_hint": "intersol",
+        "shortcall": "twin",
+        "route": "cgx.object_context",
+        "next": "Recover interface register, site authority, independent engineering and feasibility.",
+        "related": [
+          "pc01",
+          "luke",
+          "matthew"
+        ],
+        "sources": [
+          "2023",
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "maglev",
+        "title": "Luke IV / Maglev",
+        "pillar": "Infrastructure",
+        "evidence_stage": "long-horizon",
+        "owner_hint": "romer",
+        "module_hint": "terrestrial",
+        "shortcall": "luke",
+        "route": "cgx.cross_analysis",
+        "next": "Source route/demand study, dynamics and professional review; no corridor approval claim.",
+        "related": [
+          "luke",
+          "intersol"
+        ],
+        "sources": [
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "seql",
+        "title": "SEQLD / M1 proving region",
+        "pillar": "Infrastructure",
+        "evidence_stage": "planned",
+        "owner_hint": "romer",
+        "module_hint": "australian-capacity",
+        "shortcall": "route",
+        "route": "cgx.plan_query",
+        "next": "Obtain authorised official transport datasets, model calibration and sponsor scope.",
+        "related": [
+          "maglev",
+          "sai"
+        ],
+        "sources": [
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "sai",
+        "title": "Shared Australian Intelligence",
+        "pillar": "Digital",
+        "evidence_stage": "architecture",
+        "owner_hint": "romer",
+        "module_hint": "australian-capacity",
+        "shortcall": "preflight",
+        "route": "consequence.preflight",
+        "next": "Reference hardware, local-first secure pilot and reproducible benchmarks.",
+        "related": [
+          "unispace",
+          "lightspeed"
+        ],
+        "sources": [
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "unispace",
+        "title": "UniSpace",
+        "pillar": "Digital",
+        "evidence_stage": "software-review",
+        "owner_hint": "romer",
+        "module_hint": "operations",
+        "shortcall": "runtime",
+        "route": "runtime.productization",
+        "next": "Read current exact CI, installed receipts, signed peer transport and user trials.",
+        "related": [
+          "load",
+          "filespace",
+          "lightspeed"
+        ],
+        "sources": [
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "load",
+        "title": "LOAD / T173",
+        "pillar": "Digital",
+        "evidence_stage": "architecture",
+        "owner_hint": "emassc",
+        "module_hint": "research",
+        "shortcall": "object",
+        "route": "cgx.object_context",
+        "next": "Resolve source rights, geometry catalogue evidence and reversible hydration; reserve T174.",
+        "related": [
+          "filespace"
+        ],
+        "sources": [
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "lightspeed",
+        "title": "LightSpeed",
+        "pillar": "Digital",
+        "evidence_stage": "software-review",
+        "owner_hint": "lightspeed",
+        "module_hint": "runtime",
+        "shortcall": "status",
+        "route": "ops.health",
+        "next": "Read current operational receipt, supported build and authority; no stale liveness inference.",
+        "related": [
+          "filespace"
+        ],
+        "sources": [
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "filespace",
+        "title": "FileSpace / DataSpace",
+        "pillar": "Digital",
+        "evidence_stage": "architecture",
+        "owner_hint": "emassc",
+        "module_hint": "filespace-governance",
+        "shortcall": "object",
+        "route": "cgx.object_context",
+        "next": "Roundtrip source preservation, occurrence ACL and signed data readback.",
+        "related": [
+          "load"
+        ],
+        "sources": [
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "printspace",
+        "title": "PrintSpace",
+        "pillar": "Digital",
+        "evidence_stage": "software-review",
+        "owner_hint": "romer",
+        "module_hint": "operations",
+        "shortcall": "catalogue",
+        "route": "portfolio.printable_catalogue",
+        "next": "Reuse integrated digital compiler and witness gates; physical actuation held.",
+        "related": [
+          "pc01",
+          "load"
+        ],
+        "sources": [
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "eco",
+        "title": "Eco-X / Eco-Grex",
+        "pillar": "Ecology",
+        "evidence_stage": "planned",
+        "owner_hint": "eco",
+        "module_hint": "ecology",
+        "shortcall": "object",
+        "route": "cgx.object_context",
+        "next": "Verify governance, consent, baseline and monitoring before intervention.",
+        "related": [
+          "embedded",
+          "second-cycle"
+        ],
+        "sources": [
+          "2023",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "second-cycle",
+        "title": "Second Cycle / Bio-Blocks",
+        "pillar": "Ecology",
+        "evidence_stage": "planned",
+        "owner_hint": "eco",
+        "module_hint": "second-cycle",
+        "shortcall": "object",
+        "route": "cgx.object_context",
+        "next": "Separate hydrological hypothesis from restoration product; controlled ecological pilot only.",
+        "related": [
+          "embedded"
+        ],
+        "sources": [
+          "2023",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "emassc",
+        "title": "EMASSC",
+        "pillar": "Governance",
+        "evidence_stage": "architecture",
+        "owner_hint": "emassc",
+        "module_hint": "ip",
+        "shortcall": "sources",
+        "route": "sources.envelope",
+        "next": "Reconcile historical IP custody and actual executed agreements.",
+        "related": [
+          "policy"
+        ],
+        "sources": [
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "policy",
+        "title": "Asset and tax legislation",
+        "pillar": "Governance",
+        "evidence_stage": "proposal",
+        "owner_hint": "romer",
+        "module_hint": "economics",
+        "shortcall": "preflight",
+        "route": "consequence.preflight",
+        "next": "Independent legal review; no enacted legislation, asset title or tax concession claim.",
+        "related": [],
+        "sources": [
+          "2025",
+          "2026"
+        ],
+        "portfolio_member": true,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "matthew",
+        "title": "Matthew / Project C",
+        "pillar": "Space",
+        "evidence_stage": "historical",
+        "owner_hint": "romer",
+        "module_hint": "mission",
+        "shortcall": "mission",
+        "route": "cgx.cross_analysis",
+        "next": "Recover current debris-recovery configuration and safe non-collision alternatives.",
+        "related": [
+          "intersol",
+          "emff"
+        ],
+        "sources": [
+          "2023"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "john",
+        "title": "John / Processing",
+        "pillar": "Space",
+        "evidence_stage": "historical",
+        "owner_hint": "romer",
+        "module_hint": "mark-luke",
+        "shortcall": "twin",
+        "route": "cgx.object_context",
+        "next": "Recover original processing-station requirements and current configuration.",
+        "related": [
+          "luke",
+          "pc01"
+        ],
+        "sources": [
+          "2023"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "apostle",
+        "title": "Apostle / Project P",
+        "pillar": "Space",
+        "evidence_stage": "historical",
+        "owner_hint": "romer",
+        "module_hint": "mission",
+        "shortcall": "mission",
+        "route": "cgx.cross_analysis",
+        "next": "Compare charged-particle shielding and orbital recharge hypotheses with mass/energy budgets.",
+        "related": [
+          "solar-hull",
+          "free-flow"
+        ],
+        "sources": [
+          "2023"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "mark-i",
+        "title": "Mark I",
+        "pillar": "Space",
+        "evidence_stage": "historical",
+        "owner_hint": "romer",
+        "module_hint": "mark-luke",
+        "shortcall": "sources",
+        "route": "sources.envelope",
+        "next": "Locate raw dated bench data and configuration, not merely historical success statements.",
+        "related": [
+          "rfs",
+          "emff"
+        ],
+        "sources": [
+          "2023",
+          "2025"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "mark-ii",
+        "title": "Mark II",
+        "pillar": "Space",
+        "evidence_stage": "historical",
+        "owner_hint": "romer",
+        "module_hint": "mark-luke",
+        "shortcall": "twin",
+        "route": "cgx.object_context",
+        "next": "Recover prototype configuration and reconcile geometry/field assumptions.",
+        "related": [
+          "mark-i"
+        ],
+        "sources": [
+          "2023"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "mark-iv",
+        "title": "Mark IV",
+        "pillar": "Space",
+        "evidence_stage": "historical",
+        "owner_hint": "romer",
+        "module_hint": "mark-luke",
+        "shortcall": "mission",
+        "route": "cgx.cross_analysis",
+        "next": "Recover fleet architecture without claiming built units.",
+        "related": [
+          "mark-iii"
+        ],
+        "sources": [
+          "2023"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "watchtower",
+        "title": "Watchtower",
+        "pillar": "Infrastructure",
+        "evidence_stage": "unresolved",
+        "owner_hint": "romer",
+        "module_hint": "watchtower",
+        "shortcall": "object",
+        "route": "cgx.object_context",
+        "next": "Recover original functional specification from registered family.",
+        "related": [],
+        "sources": [
+          "registry"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "flexishield",
+        "title": "FlexiShield",
+        "pillar": "Engineering",
+        "evidence_stage": "unresolved",
+        "owner_hint": "romer",
+        "module_hint": "operations",
+        "shortcall": "object",
+        "route": "cgx.object_context",
+        "next": "Recover original material specification; treat sacrificial glazing as proposed secondary use.",
+        "related": [
+          "pc01"
+        ],
+        "sources": [
+          "registry-review"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "pc01",
+        "title": "PC01 PrintCeptor",
+        "pillar": "Engineering",
+        "evidence_stage": "software-review",
+        "owner_hint": "romer",
+        "module_hint": "operations",
+        "shortcall": "printer",
+        "route": "portfolio.printable_catalogue",
+        "next": "Reuse component atlas/PrintSpace; obtain directional interface witnesses before machine admission.",
+        "related": [
+          "printspace"
+        ],
+        "sources": [
+          "registry"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      },
+      {
+        "key": "embedded",
+        "title": "Embedded Seed Disposal / Bio-Blocks",
+        "pillar": "Ecology",
+        "evidence_stage": "historical",
+        "owner_hint": "eco",
+        "module_hint": "bio-blocks",
+        "shortcall": "object",
+        "route": "cgx.object_context",
+        "next": "Recover region-specific native species, substrate, biosecurity and monitored establishment design.",
+        "related": [],
+        "sources": [
+          "2023",
+          "2026"
+        ],
+        "portfolio_member": false,
+        "gate": "unverified-review-required"
+      }
+    ],
+    "conflicts": [
+      {
+        "key": "mark-role",
+        "state": "open",
+        "resolution": "Keep 2023 and 2026 Mark III role revisions distinct; Mark V current custody role not promoted to extraction."
+      },
+      {
+        "key": "ip-custody",
+        "state": "open",
+        "resolution": "Distinguish competing historical ownership descriptions; executed instruments required."
+      },
+      {
+        "key": "physical-proof",
+        "state": "open",
+        "resolution": "Historical success language is a claim, not raw measurements; require exact independent evidence."
+      },
+      {
+        "key": "commercial-bridge",
+        "state": "open",
+        "resolution": "Preserve existing temporary M1 bridge model and sunset condition; no revenue assumption or permanent consultancy redefinition."
+      }
+    ],
+    "workflow": "Use existing /object, /sources, /preflight, /twin, /mission, /catalogue, /status or registered shortcall. Chat actions request a review; no automatic dispatch. Resolve source refs, classify evidence, assess gate, do bounded authorised work and return receipts; don't invent completion."
   }
 }

@@ -3,8 +3,10 @@ import "./mobile.css";
 import "./projectFiles.css";
 import "./resultReceipts.css";
 import "./ownerAuth.css";
+import { bindVoiceDraft, applyConversationalContext, conversationalGrexContext, grexDraftStatus, grexContextFromSearch, VOICE_GREX_SELECTORS, type DraftSpeechConstructor } from "./voiceDraft";
 import {
   createCommandEnvelope,
+  createDesktopPresenceProbe,
   changeDesktopOwnerPassword,
   decideDesktopReview,
   decideRepresentationReview,
@@ -26,6 +28,8 @@ import {
   planNodeCompute,
   planNodeTransfer,
   readDesktopStatus,
+  readCgxDynamicSurface,
+  readCgxFamilyTopology,
   readPendingCommands,
   remoteAccessPresentation,
   removePendingCommand,
@@ -47,6 +51,7 @@ import {
   type ReviewRecord,
 } from "./desktopBridge";
 import { escapeHtml, loadNeoExchange, renderExchangePanel } from "./neoExchange";
+import { mountCgxNativeCheckpointUi } from "./cgxNativeCheckpointUi";
 import {
   bindProjectBrowseButtons,
   bindProjectFileOpenButtons,
@@ -93,7 +98,7 @@ app.innerHTML = `
       </div>
       <div class="connection-pill" id="desktop-pill" data-state="checking">
         <span class="status-dot"></span>
-        <div><strong>Desktop</strong><small id="desktop-pill-text">checking local runtime</small></div>
+        <div><strong>Desktop</strong><small id="desktop-pill-text">checking local runtime</small><small id="desktop-presence" role="status" aria-live="polite">Freshness not checked</small></div>
       </div>
     </header>
 
@@ -101,10 +106,12 @@ app.innerHTML = `
       <button class="tab active" data-view="command">Command</button>
       <button class="tab" data-view="activity">Activity</button>
       <button class="tab" data-view="objects">Objects</button>
+      <button class="tab" data-view="filespace">FileSpace</button>
       <button class="tab" data-view="system">System</button>
       <button class="tab" data-view="sources">Sources</button>
     </nav>
 
+    <section class="view" id="view-filespace"><p role="status" id="filespace-load"></p><iframe id="filespace-reader" title="CGX FileSpace reader" sandbox="allow-scripts allow-downloads" style="width:100%;height:76vh;border:0"></iframe></section>
     <section class="view active" id="view-command">
       <div class="command-layout">
         <article class="panel command-panel">
@@ -113,12 +120,25 @@ app.innerHTML = `
             <span class="badge">review-gated</span>
           </div>
           <form id="command-form">
-            <label class="field field-wide"><span>Command</span><textarea id="instruction" rows="7" placeholder="Example: Reconcile a project, run bounded checks, write its receipt to Drive and return it here for approval." required></textarea></label>
+            <div class="cgx-conversation-line">
+              <label for="voice-grex">Ask</label>
+              <select id="voice-grex" aria-label="Conversational Grex context">${VOICE_GREX_SELECTORS.map(s => `<option value="${s}">${s}</option>`).join("")}</select>
+              <span>about…</span>
+              <button id="voice-grex-apply" type="button">Use context</button>
+            </div>
+            <label class="field field-wide"><span>Conversation draft</span><textarea id="instruction" rows="5" placeholder="Ask a question, describe an outcome, or mention @raphael or another Grex in your sentence." required></textarea></label>
+            <div class="actions">
+              <button id="voice-draft" type="button">Dictate draft</button>
+              <small id="voice-draft-status" role="status" aria-live="polite">Optional browser speech recognition may use your browser provider's speech service. It only edits the command draft; nothing is submitted automatically.</small>
+              <small id="voice-grex-status" role="status" aria-live="polite">No explicit Grex context.</small>
+            </div>
+            <details class="cgx-conversation-options"><summary>Execution options · review before sending</summary>
             <div class="form-grid">
               <label class="field"><span>Route</span><select id="target-floor">${FLOORS.map((floor) => `<option value="${floor}">${floor}</option>`).join("")}</select></label>
               <label class="field"><span>Priority</span><select id="priority"><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option><option value="low">Low</option></select></label>
               <label class="field"><span>Mode</span><select id="execution-mode"><option value="review">Prepare for review</option><option value="queue">Queue on Desktop</option></select></label>
             </div>
+            </details>
             <div class="route-preview" id="route-preview"></div>
             <div class="actions">
               <button class="primary" type="submit">Send to Desktop</button>
@@ -127,6 +147,8 @@ app.innerHTML = `
             </div>
           </form>
           <div id="command-result" class="result" aria-live="polite"></div>
+          <div class="actions"><button id="voice-read-status" type="button">Read submission status aloud</button><button id="voice-stop-status" type="button">Stop speaking</button></div>
+          <small id="voice-playback-status" role="status" aria-live="polite">Optional browser speech playback reads submission status only, not a live agent response. It may use a browser speech provider.</small>
         </article>
 
         <aside class="panel guardrail-panel">
@@ -192,6 +214,10 @@ app.innerHTML = `
       <div id="object-review-catalogue" class="graph-stack">
         <article class="panel"><p class="muted">Reading the CGX object review catalogue…</p></article>
       </div>
+      <details class="panel" id="tir173-object-inspector">
+        <summary>TIR/173 · contextual geometry and evidence</summary>
+        <div id="tir173-object-mount"><p class="muted">Open to load the existing review-only geometry lens.</p></div>
+      </details>
       <div id="cgx-review-lens" class="graph-stack">
         <article class="panel"><p class="muted">Reading the internal .cgx review projection…</p></article>
       </div>
@@ -210,6 +236,7 @@ app.innerHTML = `
         <p>The system coordinates GO, Desktop, Git, Drive, agents and human oversight while retaining separate authority, resource limits and reviewable receipts.</p>
       </article>
       <div class="agent-grid">${agentRows.map(([name, role]) => `<article class="agent"><strong>${name}</strong><span>${role}</span></article>`).join("")}</div>
+      <article class="panel" id="cgx-capability-surface"><p class="eyebrow">Backend-derived CGX capabilities</p><h2>Owner sign-in required</h2><p class="muted">Route and role metadata are read from the current authenticated Desktop registry, not a separate UI catalogue.</p></article>
       <div class="two-column">
         <article class="panel"><p class="eyebrow">Execution path</p><h2>One project, one receipt chain</h2><div class="flow"><span>UniSpace</span><i>→</i><span>Achilles</span><i>→</i><span>Neo + floor</span><i>→</i><span>Desktop project</span><i>→</i><span>Drive receipt</span><i>→</i><span>GO decision</span></div></article>
         <article class="panel"><p class="eyebrow">Existing twin context</p><h2>Spaceport contract retained</h2><p class="muted">${twinZones.length} zones · ${facilityRecords.length} facility records · ${workbookTabs.length} workbook tabs. The twin remains bounded context, not the command-centre homepage.</p></article>
@@ -351,6 +378,7 @@ byId<HTMLFormElement>("owner-login-form").addEventListener("submit", async (even
   const passwordInput = byId<HTMLInputElement>("owner-password");
   try {
     applyOwnerAuth(await loginDesktopOwner(username, passwordInput.value));
+    if (ownerSessionToken) void refreshDesktop();
   } catch (error) {
     passwordInput.value = "";
     ownerAuthMessage("bad", error instanceof Error ? error.message : "Owner sign-in failed.");
@@ -402,6 +430,7 @@ byId<HTMLButtonElement>("owner-logout").addEventListener("click", async () => {
   byId<HTMLButtonElement>("owner-logout").hidden = true;
   byId("owner-auth-state").textContent = "Signed out";
   ownerAuthMessage("warn", "Owner session cleared from this page.");
+  byId("cgx-capability-surface").textContent = "Owner session cleared; capability projection hidden.";
 });
 
 const setNodePlanResult = (
@@ -487,7 +516,62 @@ const renderRoute = (): void => {
   const gate = currentAuthorityContract?.canonical_gate_id;
   routePreview.innerHTML = `<strong>Achilles route:</strong> ${routed} is primary. Neo coordinates and proof returns to this gate.${gate ? ` <small>Authority: ${escapeHtml(gate)}</small>` : " <small>Waiting for the Desktop authority contract.</small>"}`;
 };
+const renderVoiceGrex = (): void => {
+  const context = conversationalGrexContext(instruction.value);
+  if (context.selector) {
+    byId<HTMLSelectElement>("voice-grex").value = context.selector;
+    byId("voice-grex-status").textContent = "Requested context: @" + context.selector + ". Desktop execution routing remains separately governed.";
+  } else {
+    byId("voice-grex-status").textContent = context.ambiguous ? "Multiple or unknown contexts: clarify before dispatch. No automatic routing." : grexDraftStatus(instruction.value);
+  }
+};
 instruction.addEventListener("input", renderRoute);
+instruction.addEventListener("input", renderVoiceGrex);
+byId("voice-grex-apply").addEventListener("click", () => {
+  try {
+    instruction.value = applyConversationalContext(instruction.value, byId<HTMLSelectElement>("voice-grex").value);
+    executionMode.value = "review";
+    instruction.dispatchEvent(new Event("input", {bubbles:true}));
+  } catch (error) {
+    byId("voice-grex-status").textContent = error instanceof Error ? error.message : "Context could not be applied.";
+  }
+});
+renderVoiceGrex();
+const entryContext = grexContextFromSearch(window.location.search);
+if (entryContext.ambiguous) {
+  byId("voice-grex-status").textContent = "Unrecognised or ambiguous external context. Select a Grex before applying.";
+} else if (entryContext.selector) {
+  byId<HTMLSelectElement>("voice-grex").value = entryContext.selector;
+  executionMode.value = "review";
+  byId("voice-grex-status").textContent = "Requested entry context: @" + entryContext.selector +
+    (entryContext.requestedState ? " (" + entryContext.requestedState + ", requested revision)" : "") +
+    ". Review only; object admission and execution are not granted. Use context to apply.";
+}
+const playback = byId("voice-playback-status");
+const stopVoicePlayback = () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
+byId("voice-read-status").addEventListener("click", () => {
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+    playback.textContent = "Browser speech playback unavailable."; return;
+  }
+  const statusText = byId("command-result").textContent?.trim();
+  if (!statusText) { playback.textContent = "No submission status to read."; return; }
+  stopVoicePlayback();
+  const utterance = new SpeechSynthesisUtterance(statusText.slice(0, 1000));
+  utterance.lang = navigator.language || "en-AU";
+  utterance.onerror = () => { playback.textContent = "Speech playback unavailable or interrupted."; };
+  utterance.onend = () => { playback.textContent = "Status playback finished."; };
+  try { window.speechSynthesis.speak(utterance); playback.textContent = "Reading submission status aloud."; }
+  catch { playback.textContent = "Speech playback unavailable."; }
+});
+byId("voice-stop-status").addEventListener("click", () => {
+  stopVoicePlayback(); playback.textContent = "Playback stopped.";
+});
+window.addEventListener("pagehide", stopVoicePlayback);
+const speechWindow = window as unknown as { SpeechRecognition?: DraftSpeechConstructor; webkitSpeechRecognition?: DraftSpeechConstructor };
+const disposeVoiceDraft = bindVoiceDraft(instruction, byId<HTMLButtonElement>("voice-draft"),
+  byId<HTMLElement>("voice-draft-status"), speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition,
+  window.isSecureContext, navigator.language || "en-AU");
+window.addEventListener("pagehide", disposeVoiceDraft, {once: true});
 renderRoute();
 
 const buildCommand = (): CommandEnvelope => createCommandEnvelope({
@@ -665,14 +749,19 @@ const renderReviews = (reviews: ReviewRecord[]): void => {
     const state = review.state || "pending_review";
     const pending = state === "pending_review";
     const actions = pending ? `<div class="task-actions"><button data-review="${escapeHtml(review.review_id)}" data-decision="approve">Approve</button><button data-review="${escapeHtml(review.review_id)}" data-decision="hold">Hold</button><button data-review="${escapeHtml(review.review_id)}" data-decision="reject">Reject</button></div>` : "";
-    return `<article class="task-card"><div><strong>${escapeHtml(review.title || "Project receipt")}</strong><span>${escapeHtml(state)} · ${escapeHtml(review.event_type || "receipt")}</span><small>${escapeHtml(review.summary || review.review_id)}</small></div>${actions}</article>`;
+    return `<article class="task-card" ${pending ? 'data-swipe-review tabindex="0" aria-label="Review receipt. Swipe right to choose approve, left to choose reject; confirm the decision in the next step."' : ""}><div><strong>${escapeHtml(review.title || "Project receipt")}</strong><span>${escapeHtml(state)} · ${escapeHtml(review.event_type || "receipt")}</span><small>${escapeHtml(review.summary || review.review_id)}</small>${pending ? '<small>Swipe right: approve · left: reject with reason. Keyboard: → / ←.</small>' : ""}</div>${actions}</article>`;
   }).join("");
   mount.querySelectorAll<HTMLButtonElement>("[data-review]").forEach((button) => button.addEventListener("click", async () => {
     const reviewId = button.dataset.review || "";
     const decision = button.dataset.decision as ReviewDecision;
     const review = currentReviews.find((item) => item.review_id === reviewId);
     if (!review || !reviewId) return;
-    const note = window.prompt(`${decision.toUpperCase()}: ${review.title || reviewId}\nOptional decision note:`, "") ?? "";
+    const note = window.prompt(`${decision.toUpperCase()}: ${review.title || reviewId}\n${decision === "reject" ? "Reason required:" : "Optional decision note:"}`, "");
+    if (note === null) return;
+    if (decision === "reject" && !note.trim()) {
+      setResult("bad", "Rejection held: add a reason before deciding this receipt.");
+      return;
+    }
     const ownerSession = requireOwnerSession();
     if (!ownerSession) {
       setResult("bad", "Review decision held: sign in through the NCNB owner gate first.");
@@ -686,6 +775,34 @@ const renderReviews = (reviews: ReviewRecord[]): void => {
       setResult("bad", error instanceof Error ? error.message : "Review decision failed.");
     }
   }));
+  mount.querySelectorAll<HTMLElement>("[data-swipe-review]").forEach((card) => {
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+    const choose = (decision: "approve" | "reject") => {
+      card.querySelector<HTMLButtonElement>(`button[data-decision="${decision}"]`)?.click();
+    };
+    card.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" || (event.target as HTMLElement).closest("button, a, input, textarea")) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      tracking = true;
+    });
+    card.addEventListener("pointerup", (event) => {
+      if (!tracking) return;
+      tracking = false;
+      const dx = event.clientX - startX;
+      if (Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(event.clientY - startY) * 1.5) {
+        choose(dx > 0 ? "approve" : "reject");
+      }
+    });
+    card.addEventListener("pointercancel", () => { tracking = false; });
+    card.addEventListener("keydown", (event) => {
+      if (event.target !== card || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+      event.preventDefault();
+      choose(event.key === "ArrowRight" ? "approve" : "reject");
+    });
+  });
 };
 
 const renderCanonicalGraphs = (graphs: RepresentationGraph[]): void => {
@@ -855,6 +972,68 @@ const refreshDesktop = async (): Promise<void> => {
       byId<HTMLInputElement>("node-compute-target").value = nodeExchange.node_id;
     }
 
+    const capabilityMount = byId("cgx-capability-surface");
+    if (ownerSessionToken) {
+      const session = ownerSessionToken;
+      try {
+        const surface = await readCgxDynamicSurface(session);
+        if (session === ownerSessionToken) {
+          const roles = surface.roles.map((role) => `<span class="badge">${escapeHtml(role.floor)}</span>`).join(" ");
+          const routes = surface.routes.map((route) =>
+            `<span class="badge" title="${escapeHtml(route.gate)}">${escapeHtml(route.id)} · ${escapeHtml(route.state)}</span>`
+          ).join(" ");
+          capabilityMount.innerHTML = `<p class="eyebrow">Backend-derived CGX capabilities</p><h2>${surface.route_count} scoped routes · review-only</h2><p class="muted">Revision ${escapeHtml(surface.source_view_sha256.slice(0, 12))} · no execution or mint authorization inferred.</p><div class="flow">${roles}</div><details><summary>Registered capability catalogue</summary><div class="flow" style="flex-wrap:wrap">${routes}</div></details>`;
+          mountCgxNativeCheckpointUi(capabilityMount, surface, session, () => session === ownerSessionToken);
+          try {
+            const family = await readCgxFamilyTopology(session);
+            if (session === ownerSessionToken && capabilityMount.isConnected) {
+              const familyPanel = document.createElement("details");
+              const selectorRows = family.selectors.map((entry) =>
+                '<li><strong>' + escapeHtml(entry.selector) + '</strong> · ' +
+                entry.available_routes + ' available / ' + entry.gated_routes +
+                ' gated · native admission pending</li>'
+              ).join("");
+              const contentRows = family.content_groups.map((item) =>
+                '<li><strong>' + escapeHtml(item.display_name) + '</strong> · ' +
+                item.bytes + ' bytes · ' + escapeHtml(item.sha256.slice(0, 12)) +
+                (item.reference_names.length > 1
+                  ? ' · same-byte names: ' + item.reference_names.map(escapeHtml).join(' ≡ ')
+                  : '') +
+                ' · observation only, not native object admission</li>'
+              ).join("");
+              const retainedEmpty = family.retained_empty_carrier_names.length;
+              familyPanel.innerHTML =
+                '<summary>CGX family · ' + family.selector_count + ' registered selectors</summary>' +
+                '<p class="muted">' + family.installed_carrier_count +
+                ' observed .cgx filenames consolidated into ' + family.content_groups.length +
+                ' content groups (' + family.collapsed_alias_card_count +
+                ' duplicate display card(s) suppressed). Identical bytes do not prove semantic identity or native mint.</p>' +
+                '<ul>' + selectorRows + '</ul>' +
+                '<details><summary>One content card per unique hash</summary><ul>' +
+                contentRows + '</ul></details>' +
+                '<p class="muted">Storage namespace ' +
+                (family.storage_root_is_alias ? 'resolves through an existing alias/junction' : 'is a direct root') +
+                '. Zero-byte carrier holds: ' + retainedEmpty +
+                '. Deleted: ' + (family.deletion_performed ? 'yes' : 'no') +
+                '. No carrier aliases are deletion-authorised by this presentation.</p>';
+              capabilityMount.appendChild(familyPanel);
+            }
+          } catch {
+            if (session === ownerSessionToken && capabilityMount.isConnected) {
+              const note = document.createElement("p");
+              note.className = "muted";
+              note.textContent = "Family topology pending deployment or source admission.";
+              capabilityMount.appendChild(note);
+            }
+          }
+        }
+      } catch {
+        capabilityMount.textContent = "CGX capability projection unavailable; registry or owner session held.";
+      }
+    } else {
+      capabilityMount.textContent = "Sign in as owner to hydrate the read-only CGX capability projection.";
+    }
+
     try {
       const tasks = await listDesktopTasks();
       tasksMount.innerHTML = tasks.length ? tasks.map((task) => `<article class="task-card"><div><strong>${escapeHtml(String(task.title || "Untitled task"))}</strong><span>${escapeHtml(String(task.status || "unknown"))} · ${escapeHtml(String(task.priority || "normal"))}</span><small>Task ${escapeHtml(String(task.id || ""))}</small></div></article>`).join("") : `<p class="muted">Desktop queue is clear.</p>`;
@@ -912,6 +1091,7 @@ const refreshDesktop = async (): Promise<void> => {
     byId("node-exchange-transfer").textContent = "Desktop bridge is offline.";
     byId("node-exchange-compute").textContent = "Desktop bridge is offline.";
     byId("node-exchange-boundary").textContent = "Start the local Desktop bridge before planning transfer or compute.";
+    byId("cgx-capability-surface").textContent = "Desktop offline; CGX capability projection unavailable.";
     byId("project-count").textContent = "0";
     tasksMount.innerHTML = `<p class="muted">Desktop is offline. Commands can still be saved, copied or downloaded.</p>`;
     byId("desktop-projects").innerHTML = `<p class="muted">Project registry unavailable while Desktop is offline.</p>`;
@@ -927,6 +1107,27 @@ const refreshDesktop = async (): Promise<void> => {
 byId("refresh-desktop").addEventListener("click", () => void refreshDesktop());
 renderPending();
 void refreshDesktop();
+
+const presence = createDesktopPresenceProbe(() => readDesktopStatus(), state => {
+  const target = byId("desktop-presence");
+  target.dataset.state = state.state;
+  target.textContent = state.detail;
+});
+let presenceSuspended = false;
+const pollPresence = () => {
+  if (!presenceSuspended && !document.hidden && navigator.onLine) void presence.poll();
+};
+const updatePresence = () => {
+  if (presenceSuspended || document.hidden || !navigator.onLine) presence.invalidate();
+  else pollPresence();
+};
+window.addEventListener("online", updatePresence);
+window.addEventListener("offline", updatePresence);
+document.addEventListener("visibilitychange", updatePresence);
+window.addEventListener("pagehide", () => { presenceSuspended = true; presence.invalidate(); });
+window.addEventListener("pageshow", () => { presenceSuspended = false; updatePresence(); });
+window.setInterval(pollPresence, 30_000);
+updatePresence();
 
 const objectReviewMount = byId("object-review-catalogue");
 const objectReviewUrl = new URL("./data/cgx_object_review_catalogue.json", document.baseURI).toString();
@@ -983,10 +1184,36 @@ void loadNeoExchange(async () => {
   return response.json();
 }).then((exchange) => { exchangeMount.innerHTML = renderExchangePanel(exchange); });
 
+const tir173Inspector = byId<HTMLDetailsElement>("tir173-object-inspector");
+const tir173Mount = byId("tir173-object-mount");
+tir173Inspector.addEventListener("toggle", () => {
+  if (!tir173Inspector.open || tir173Mount.dataset.state === "loading" || tir173Mount.dataset.state === "ready") return;
+  tir173Mount.dataset.state = "loading";
+  tir173Mount.textContent = "Loading contextual review lens…";
+  void import("./tir173PublicPreview").then(({ mountTir173PublicPreview }) =>
+    mountTir173PublicPreview(tir173Mount)
+  ).then(() => {
+    tir173Mount.dataset.state = "ready";
+  }).catch(() => {
+    tir173Mount.dataset.state = "failed";
+    tir173Mount.textContent = "Review lens unavailable. Close and reopen to retry.";
+  });
+});
+
 const activateView = (view: string): void => {
-  const target = document.querySelector<HTMLButtonElement>(`.tab[data-view="${view}"]`)
-    ? view
-    : "command";
+  const target = Array.from(document.querySelectorAll<HTMLButtonElement>(".tab")).find(
+    button => button.dataset.view === view
+  )?.dataset.view || "command";
+  if (target === "filespace") {
+    const frame = document.querySelector<HTMLIFrameElement>("#filespace-reader")!;
+    if (!frame.srcdoc) {
+      void import("./filespaceReader").then(({ readerDocument, localCarrierExpectation }) => {
+        if (!frame.srcdoc) frame.srcdoc = readerDocument(localCarrierExpectation(window.location.search, window.location.hostname));
+      }).catch(() => {
+        document.querySelector("#filespace-load")!.textContent = "The FileSpace reader could not load. Reopen this view to retry.";
+      });
+    }
+  }
   document.querySelectorAll(".tab").forEach((item) => item.classList.remove("active"));
   document.querySelectorAll(".view").forEach((item) => item.classList.remove("active"));
   document.querySelector<HTMLButtonElement>(`.tab[data-view="${target}"]`)?.classList.add("active");

@@ -9,8 +9,9 @@ import re
 import unicodedata
 from typing import Any
 
+from lightspeed_runtime.cgx_catalogue_root import resolve_cgx_catalogue_root
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = resolve_cgx_catalogue_root(Path(__file__))
 DEFAULT_ROUTES_PATH = REPO_ROOT / "cgx" / "domain_templates" / "plugin_capability_routes.json"
 DEFAULT_SHORTCALLS_PATH = REPO_ROOT / "plugins" / "source" / "selector_shortcalls.json"
 
@@ -52,6 +53,20 @@ def validate_capability_routes(payload: dict[str, Any]) -> None:
     routes = payload.get("routes")
     if not isinstance(routes, dict) or not routes:
         raise CapabilityRegistryError("capability routes are missing")
+    crosswalk = payload.get("external_capability_equivalence", [])
+    if not isinstance(crosswalk, list) or len(crosswalk) > 256:
+        raise CapabilityRegistryError("invalid external equivalence registry")
+    seen = set()
+    for row in crosswalk:
+        if (not isinstance(row, dict) or set(row) != {"surface", "label", "route", "relationship", "limitation"}
+                or any(not isinstance(v, str) or not v.strip() or len(v) > 512 for v in row.values())
+                or row["route"] not in routes
+                or row["relationship"] not in {"exact_equivalent", "partial_overlap", "adapter_required", "unsupported"}):
+            raise CapabilityRegistryError("invalid external equivalence entry")
+        identity = tuple(" ".join(unicodedata.normalize("NFKC", row[k]).casefold().split()) for k in ("surface", "label"))
+        if identity in seen:
+            raise CapabilityRegistryError("ambiguous external equivalence entry")
+        seen.add(identity)
     valid_states = {"available", "workflow", "gated", "assisted", "registered_unwrapped", "missing"}
     for route_id, record in routes.items():
         if not isinstance(route_id, str) or not route_id:
@@ -64,6 +79,32 @@ def validate_capability_routes(payload: dict[str, Any]) -> None:
             raise CapabilityRegistryError(f"runtime route missing handler: {route_id}")
         if record.get("state") == "missing" and record.get("handler"):
             raise CapabilityRegistryError(f"missing route cannot have handler: {route_id}")
+
+
+def resolve_external_capability(surface: str, label: str, *, routes: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Resolve external vocabulary to a review route, never a provider grant."""
+    registry = load_capability_routes() if routes is None else routes
+    validate_capability_routes(registry)
+    def key(value: str) -> str:
+        if not isinstance(value, str) or not 0 < len(value.strip()) <= 128:
+            raise CapabilityRegistryError("invalid external capability label")
+        return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+    requested = (key(surface), key(label))
+    matches = [row for row in registry.get("external_capability_equivalence", [])
+               if (key(row["surface"]), key(row["label"])) == requested]
+    result = {"surface": surface, "label": label, "route_id": None,
+              "relationship": "unknown", "status": "REVIEW_REQUIRED",
+              "execution_authorized": False, "authority_transfer": False,
+              "provider_available": None, "canonical_mutation": False}
+    if len(matches) != 1:
+        return result
+    row = matches[0]
+    route = registry["routes"][row["route"]]
+    result.update(route_id=row["route"], relationship=row["relationship"],
+                  limitation=row["limitation"], route_state=route["state"])
+    if row["relationship"] == "exact_equivalent" and route.get("ro") is True and route["state"] == "available":
+        result["status"] = "READ_ONLY_INTENT_RESOLVED"
+    return result
 
 
 def validate_selector_shortcalls(
@@ -501,3 +542,150 @@ def hydrate_composed_skill_review(selector: str, *, task_id: str, composition: d
     encoded=json.dumps(receipt,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode("ascii")
     receipt["review_sha256"]=hashlib.sha256(encoded).hexdigest()
     return resolved,receipt
+
+def _resident_json(raw: bytes) -> dict[str, Any]:
+    if type(raw) is not bytes or not 1 <= len(raw) <= 16384:
+        raise CapabilityRegistryError("resident record byte budget")
+    def unique(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise CapabilityRegistryError("duplicate resident JSON key")
+            value[key] = item
+        return value
+    try:
+        result = json.loads(raw, object_pairs_hook=unique)
+    except (ValueError, UnicodeError) as exc:
+        raise CapabilityRegistryError("invalid resident record") from exc
+    if type(result) is not dict:
+        raise CapabilityRegistryError("resident record must be object")
+    return result
+
+
+def _resident_canonical(value: dict[str, Any]) -> bytes:
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("ascii")
+
+
+def bind_resident_object_proposal(*, source: bytes, proposal: bytes, review: bytes,
+                                  task_id: str, scope_revision: str,
+                                  expected_index_sha256: str, expected_occurrence_sha256: str) -> dict[str, Any]:
+    """Bind a single exact read-only /object request; not an approval or dispatch.
+
+    Existing resident outputs are immutable inputs. No guessing actions from
+    narrative text, arbitrary handler imports, source paths or model instructions.
+    The caller must independently bind this action to its authenticated scope.
+    """
+    import hashlib
+    from lightspeed_runtime.cgx_cross_analysis import pack_nested_review_payload
+    token = lambda x: type(x) is str and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", x) is not None
+    stamp = lambda x: type(x) is str and re.fullmatch(r"[a-f0-9]{64}", x) is not None
+    if not all(token(x) for x in (task_id, scope_revision)) or not all(stamp(x) for x in (expected_index_sha256, expected_occurrence_sha256)):
+        raise CapabilityRegistryError("invalid resident task or revision")
+    if type(source) is not bytes or not 1 <= len(source) <= 16384:
+        raise CapabilityRegistryError("resident source byte budget")
+    try:
+        source_text = source.decode("utf-8", errors="strict")
+    except UnicodeError as exc:
+        raise CapabilityRegistryError("resident source must be exact UTF-8 text") from exc
+    proposed, assessed = _resident_json(proposal), _resident_json(review)
+    call = proposed.get("domain_function")
+    match = re.fullmatch(r"/object ([A-Za-z0-9][A-Za-z0-9_.:-]{0,127})", call) if type(call) is str else None
+    if match is None or proposed.get("unsure") is not False:
+        raise CapabilityRegistryError("typed exact object proposal required")
+    twin = match.group(1)
+    if (type(proposed.get("verbatim_keep")) is not list or twin not in proposed["verbatim_keep"]
+            or re.search(r"(?<![A-Za-z0-9_.:-])" + re.escape(twin) + r"(?![A-Za-z0-9_.:-])", source_text) is None):
+        raise CapabilityRegistryError("exact twin absent from bound source")
+    if (set(assessed) != {"verdict", "reasons", "unsupported_claims"}
+            or assessed["verdict"] != "accept_for_review" or assessed["unsupported_claims"] != []
+            or type(assessed["reasons"]) is not list
+            or not all(type(v) is str for v in assessed["reasons"])):
+        raise CapabilityRegistryError("accepted evidence review required")
+    resolved = resolve_shortcall("Achilles", "object")
+    route = resolved["route"]
+    if (resolved["route_id"] != "cgx.object_context" or route.get("state") != "available"
+            or route.get("ro") is not True
+            or route.get("handler") != "lightspeed_runtime.cgx_object_context:resolve_object_context"):
+        raise CapabilityRegistryError("object route changed or unavailable")
+    identity = {
+        "schema": "CGX-RESIDENT-OBJECT-BINDING/1", "task_id": task_id,
+        "scope_revision": scope_revision, "selector": "achilles",
+        "route_id": resolved["route_id"], "twin_id": twin,
+        "source_sha256": hashlib.sha256(source).hexdigest(),
+        "proposal_sha256": hashlib.sha256(proposal).hexdigest(),
+        "review_sha256": hashlib.sha256(review).hexdigest(),
+        "route_sha256": hashlib.sha256(_resident_canonical(resolved)).hexdigest(),
+        "index_sha256": expected_index_sha256, "occurrence_sha256": expected_occurrence_sha256,
+        "read_only": True, "execution_authorized": False,
+        "native_admitted": False,
+    }
+    raw = _resident_canonical(identity)
+    root, _ = pack_nested_review_payload(raw)
+    return {**identity, "binding_sha256": hashlib.sha256(raw).hexdigest(), "binding_ternary_root": root}
+
+
+def execute_resident_object_proposal(*, source: bytes, proposal: bytes, review: bytes,
+                                     binding: dict[str, Any], expected_binding_sha256: str,
+                                     authorise) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Execute one deterministic scoped object read via the existing resolver.
+
+    authorise is a trusted host callback, not a model decision. This module
+    neither authenticates the host nor grants a lease, admission or mutation.
+    The receipt is a local read result, not a manually issued native DBR.
+    """
+    import hashlib
+    from lightspeed_runtime.cgx_object_context import resolve_scoped_twin_context
+    from lightspeed_runtime.cgx_cross_analysis import pack_nested_review_payload, hydrate_nested_review_payload
+    if type(binding) is not dict or not callable(authorise):
+        raise CapabilityRegistryError("binding and host callback required")
+    try:
+        rebuilt = bind_resident_object_proposal(source=source, proposal=proposal, review=review,
+            task_id=binding["task_id"], scope_revision=binding["scope_revision"],
+            expected_index_sha256=binding["index_sha256"], expected_occurrence_sha256=binding["occurrence_sha256"])
+    except KeyError as exc:
+        raise CapabilityRegistryError("incomplete resident binding") from exc
+    if rebuilt != binding or rebuilt["binding_sha256"] != expected_binding_sha256:
+        raise CapabilityRegistryError("resident binding changed")
+    def check():
+        if authorise(deepcopy(rebuilt)) is not True:
+            raise PermissionError("resident object scope denied or revoked")
+    check()
+    def scoped(task_id, twin_id, revision, index, occurrence):
+        if (task_id, twin_id, revision, index, occurrence) != (
+                rebuilt["task_id"], rebuilt["twin_id"], rebuilt["scope_revision"],
+                rebuilt["index_sha256"], rebuilt["occurrence_sha256"]):
+            return False
+        check()
+        return True
+    context, source_receipt = resolve_scoped_twin_context(
+        rebuilt["twin_id"], task_id=rebuilt["task_id"], scope_revision=rebuilt["scope_revision"],
+        expected_index_sha256=rebuilt["index_sha256"], expected_occurrence_sha256=rebuilt["occurrence_sha256"],
+        authorise=scoped)
+    if context.get("resolved_twin_id") != rebuilt["twin_id"]:
+        raise CapabilityRegistryError("resident result identity mismatch")
+    raw = _resident_canonical(context)
+    if len(raw) > 65536:
+        raise CapabilityRegistryError("resident result exceeds output budget")
+    root, objects = pack_nested_review_payload(raw)
+    restored, _ = hydrate_nested_review_payload(root, objects.__getitem__, allowed_prefixes=("",), max_bytes=262144)
+    if restored != raw:
+        raise CapabilityRegistryError("resident result ternary readback mismatch")
+    check()
+    # Re-resolve the route before return, so a changed capability cannot be
+    # silently substituted by a long-running caller.
+    final = bind_resident_object_proposal(source=source, proposal=proposal, review=review,
+        task_id=rebuilt["task_id"], scope_revision=rebuilt["scope_revision"],
+        expected_index_sha256=rebuilt["index_sha256"], expected_occurrence_sha256=rebuilt["occurrence_sha256"])
+    if final != rebuilt:
+        raise CapabilityRegistryError("resident capability revision changed")
+    check()
+    receipt = {"schema": "CGX-RESIDENT-OBJECT-READ/1", "binding_sha256": expected_binding_sha256,
+        "binding_ternary_root": rebuilt["binding_ternary_root"],
+        "task_id": rebuilt["task_id"], "scope_revision": rebuilt["scope_revision"],
+        "twin_id": rebuilt["twin_id"], "source_receipt": source_receipt,
+        "result_sha256": hashlib.sha256(raw).hexdigest(), "result_ternary_root": root,
+        "result_bytes": len(raw), "exact_ternary_readback": True,
+        "local_deterministic_read_performed": True, "caller_authenticated_by_module": False,
+        "model_execution_performed": False, "canonical_mutation": False,
+        "native_admitted": False, "authority_transfer": False}
+    return context, receipt

@@ -1,0 +1,1105 @@
+{
+  "schema": "CGX-SHARED-FOUNDATION-REGISTRY/1",
+  "canonical_parent": "cgx:root:cognigrex",
+  "authority": "REFERENCE_IDENTITY_AND_FORMAL_CALCULATION_ONLY",
+  "native_mint": false,
+  "physical_qualification": false,
+  "sources": {
+    "element_identity": "https://ciaaw.org/atomic-weights.htm",
+    "element_nomenclature": "https://iupac.org/what-we-do/periodic-table-of-elements/",
+    "si_units": "https://www.bipm.org/en/web/guest/measurement-units/si-base-units",
+    "si_constants": "https://www.bipm.org/en/measurement-units/si-defining-constants",
+    "atlas": {
+      "path": "cgx/component_atlas/component_geometry_atlas_v0_1.json",
+      "git_blob": "049b58731afb7633e16e0a36fafa011c77fedd36"
+    }
+  },
+  "number_model": {
+    "canonical": "Reduced exact rational numerator/positive denominator; integers use denominator 1",
+    "unbounded_identity_rule": "Generate on demand, not infinite enumeration",
+    "nonfinite": "not admitted",
+    "ternary_digits": [
+      0,
+      1,
+      2
+    ],
+    "ternary_not_evidence_truth": true
+  },
+  "dimension_order": [
+    "length",
+    "mass",
+    "time",
+    "electric_current",
+    "thermodynamic_temperature",
+    "amount_of_substance",
+    "luminous_intensity"
+  ],
+  "elements": [
+    {
+      "key": "element:1",
+      "atomic_number": 1,
+      "symbol": "H",
+      "name": "hydrogen",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:2",
+      "atomic_number": 2,
+      "symbol": "He",
+      "name": "helium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:3",
+      "atomic_number": 3,
+      "symbol": "Li",
+      "name": "lithium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:4",
+      "atomic_number": 4,
+      "symbol": "Be",
+      "name": "beryllium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:5",
+      "atomic_number": 5,
+      "symbol": "B",
+      "name": "boron",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:6",
+      "atomic_number": 6,
+      "symbol": "C",
+      "name": "carbon",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:7",
+      "atomic_number": 7,
+      "symbol": "N",
+      "name": "nitrogen",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:8",
+      "atomic_number": 8,
+      "symbol": "O",
+      "name": "oxygen",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:9",
+      "atomic_number": 9,
+      "symbol": "F",
+      "name": "fluorine",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:10",
+      "atomic_number": 10,
+      "symbol": "Ne",
+      "name": "neon",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:11",
+      "atomic_number": 11,
+      "symbol": "Na",
+      "name": "sodium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:12",
+      "atomic_number": 12,
+      "symbol": "Mg",
+      "name": "magnesium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:13",
+      "atomic_number": 13,
+      "symbol": "Al",
+      "name": "aluminium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:14",
+      "atomic_number": 14,
+      "symbol": "Si",
+      "name": "silicon",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:15",
+      "atomic_number": 15,
+      "symbol": "P",
+      "name": "phosphorus",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:16",
+      "atomic_number": 16,
+      "symbol": "S",
+      "name": "sulfur",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:17",
+      "atomic_number": 17,
+      "symbol": "Cl",
+      "name": "chlorine",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:18",
+      "atomic_number": 18,
+      "symbol": "Ar",
+      "name": "argon",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:19",
+      "atomic_number": 19,
+      "symbol": "K",
+      "name": "potassium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:20",
+      "atomic_number": 20,
+      "symbol": "Ca",
+      "name": "calcium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:21",
+      "atomic_number": 21,
+      "symbol": "Sc",
+      "name": "scandium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:22",
+      "atomic_number": 22,
+      "symbol": "Ti",
+      "name": "titanium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:23",
+      "atomic_number": 23,
+      "symbol": "V",
+      "name": "vanadium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:24",
+      "atomic_number": 24,
+      "symbol": "Cr",
+      "name": "chromium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:25",
+      "atomic_number": 25,
+      "symbol": "Mn",
+      "name": "manganese",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:26",
+      "atomic_number": 26,
+      "symbol": "Fe",
+      "name": "iron",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:27",
+      "atomic_number": 27,
+      "symbol": "Co",
+      "name": "cobalt",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:28",
+      "atomic_number": 28,
+      "symbol": "Ni",
+      "name": "nickel",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:29",
+      "atomic_number": 29,
+      "symbol": "Cu",
+      "name": "copper",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:30",
+      "atomic_number": 30,
+      "symbol": "Zn",
+      "name": "zinc",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:31",
+      "atomic_number": 31,
+      "symbol": "Ga",
+      "name": "gallium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:32",
+      "atomic_number": 32,
+      "symbol": "Ge",
+      "name": "germanium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:33",
+      "atomic_number": 33,
+      "symbol": "As",
+      "name": "arsenic",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:34",
+      "atomic_number": 34,
+      "symbol": "Se",
+      "name": "selenium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:35",
+      "atomic_number": 35,
+      "symbol": "Br",
+      "name": "bromine",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:36",
+      "atomic_number": 36,
+      "symbol": "Kr",
+      "name": "krypton",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:37",
+      "atomic_number": 37,
+      "symbol": "Rb",
+      "name": "rubidium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:38",
+      "atomic_number": 38,
+      "symbol": "Sr",
+      "name": "strontium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:39",
+      "atomic_number": 39,
+      "symbol": "Y",
+      "name": "yttrium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:40",
+      "atomic_number": 40,
+      "symbol": "Zr",
+      "name": "zirconium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:41",
+      "atomic_number": 41,
+      "symbol": "Nb",
+      "name": "niobium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:42",
+      "atomic_number": 42,
+      "symbol": "Mo",
+      "name": "molybdenum",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:43",
+      "atomic_number": 43,
+      "symbol": "Tc",
+      "name": "technetium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:44",
+      "atomic_number": 44,
+      "symbol": "Ru",
+      "name": "ruthenium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:45",
+      "atomic_number": 45,
+      "symbol": "Rh",
+      "name": "rhodium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:46",
+      "atomic_number": 46,
+      "symbol": "Pd",
+      "name": "palladium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:47",
+      "atomic_number": 47,
+      "symbol": "Ag",
+      "name": "silver",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:48",
+      "atomic_number": 48,
+      "symbol": "Cd",
+      "name": "cadmium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:49",
+      "atomic_number": 49,
+      "symbol": "In",
+      "name": "indium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:50",
+      "atomic_number": 50,
+      "symbol": "Sn",
+      "name": "tin",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:51",
+      "atomic_number": 51,
+      "symbol": "Sb",
+      "name": "antimony",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:52",
+      "atomic_number": 52,
+      "symbol": "Te",
+      "name": "tellurium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:53",
+      "atomic_number": 53,
+      "symbol": "I",
+      "name": "iodine",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:54",
+      "atomic_number": 54,
+      "symbol": "Xe",
+      "name": "xenon",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:55",
+      "atomic_number": 55,
+      "symbol": "Cs",
+      "name": "caesium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:56",
+      "atomic_number": 56,
+      "symbol": "Ba",
+      "name": "barium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:57",
+      "atomic_number": 57,
+      "symbol": "La",
+      "name": "lanthanum",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:58",
+      "atomic_number": 58,
+      "symbol": "Ce",
+      "name": "cerium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:59",
+      "atomic_number": 59,
+      "symbol": "Pr",
+      "name": "praseodymium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:60",
+      "atomic_number": 60,
+      "symbol": "Nd",
+      "name": "neodymium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:61",
+      "atomic_number": 61,
+      "symbol": "Pm",
+      "name": "promethium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:62",
+      "atomic_number": 62,
+      "symbol": "Sm",
+      "name": "samarium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:63",
+      "atomic_number": 63,
+      "symbol": "Eu",
+      "name": "europium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:64",
+      "atomic_number": 64,
+      "symbol": "Gd",
+      "name": "gadolinium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:65",
+      "atomic_number": 65,
+      "symbol": "Tb",
+      "name": "terbium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:66",
+      "atomic_number": 66,
+      "symbol": "Dy",
+      "name": "dysprosium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:67",
+      "atomic_number": 67,
+      "symbol": "Ho",
+      "name": "holmium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:68",
+      "atomic_number": 68,
+      "symbol": "Er",
+      "name": "erbium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:69",
+      "atomic_number": 69,
+      "symbol": "Tm",
+      "name": "thulium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:70",
+      "atomic_number": 70,
+      "symbol": "Yb",
+      "name": "ytterbium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:71",
+      "atomic_number": 71,
+      "symbol": "Lu",
+      "name": "lutetium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:72",
+      "atomic_number": 72,
+      "symbol": "Hf",
+      "name": "hafnium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:73",
+      "atomic_number": 73,
+      "symbol": "Ta",
+      "name": "tantalum",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:74",
+      "atomic_number": 74,
+      "symbol": "W",
+      "name": "tungsten",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:75",
+      "atomic_number": 75,
+      "symbol": "Re",
+      "name": "rhenium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:76",
+      "atomic_number": 76,
+      "symbol": "Os",
+      "name": "osmium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:77",
+      "atomic_number": 77,
+      "symbol": "Ir",
+      "name": "iridium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:78",
+      "atomic_number": 78,
+      "symbol": "Pt",
+      "name": "platinum",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:79",
+      "atomic_number": 79,
+      "symbol": "Au",
+      "name": "gold",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:80",
+      "atomic_number": 80,
+      "symbol": "Hg",
+      "name": "mercury",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:81",
+      "atomic_number": 81,
+      "symbol": "Tl",
+      "name": "thallium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:82",
+      "atomic_number": 82,
+      "symbol": "Pb",
+      "name": "lead",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:83",
+      "atomic_number": 83,
+      "symbol": "Bi",
+      "name": "bismuth",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:84",
+      "atomic_number": 84,
+      "symbol": "Po",
+      "name": "polonium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:85",
+      "atomic_number": 85,
+      "symbol": "At",
+      "name": "astatine",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:86",
+      "atomic_number": 86,
+      "symbol": "Rn",
+      "name": "radon",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:87",
+      "atomic_number": 87,
+      "symbol": "Fr",
+      "name": "francium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:88",
+      "atomic_number": 88,
+      "symbol": "Ra",
+      "name": "radium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:89",
+      "atomic_number": 89,
+      "symbol": "Ac",
+      "name": "actinium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:90",
+      "atomic_number": 90,
+      "symbol": "Th",
+      "name": "thorium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:91",
+      "atomic_number": 91,
+      "symbol": "Pa",
+      "name": "protactinium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:92",
+      "atomic_number": 92,
+      "symbol": "U",
+      "name": "uranium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:93",
+      "atomic_number": 93,
+      "symbol": "Np",
+      "name": "neptunium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:94",
+      "atomic_number": 94,
+      "symbol": "Pu",
+      "name": "plutonium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:95",
+      "atomic_number": 95,
+      "symbol": "Am",
+      "name": "americium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:96",
+      "atomic_number": 96,
+      "symbol": "Cm",
+      "name": "curium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:97",
+      "atomic_number": 97,
+      "symbol": "Bk",
+      "name": "berkelium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:98",
+      "atomic_number": 98,
+      "symbol": "Cf",
+      "name": "californium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:99",
+      "atomic_number": 99,
+      "symbol": "Es",
+      "name": "einsteinium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:100",
+      "atomic_number": 100,
+      "symbol": "Fm",
+      "name": "fermium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:101",
+      "atomic_number": 101,
+      "symbol": "Md",
+      "name": "mendelevium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:102",
+      "atomic_number": 102,
+      "symbol": "No",
+      "name": "nobelium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:103",
+      "atomic_number": 103,
+      "symbol": "Lr",
+      "name": "lawrencium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:104",
+      "atomic_number": 104,
+      "symbol": "Rf",
+      "name": "rutherfordium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:105",
+      "atomic_number": 105,
+      "symbol": "Db",
+      "name": "dubnium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:106",
+      "atomic_number": 106,
+      "symbol": "Sg",
+      "name": "seaborgium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:107",
+      "atomic_number": 107,
+      "symbol": "Bh",
+      "name": "bohrium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:108",
+      "atomic_number": 108,
+      "symbol": "Hs",
+      "name": "hassium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:109",
+      "atomic_number": 109,
+      "symbol": "Mt",
+      "name": "meitnerium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:110",
+      "atomic_number": 110,
+      "symbol": "Ds",
+      "name": "darmstadtium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:111",
+      "atomic_number": 111,
+      "symbol": "Rg",
+      "name": "roentgenium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:112",
+      "atomic_number": 112,
+      "symbol": "Cn",
+      "name": "copernicium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:113",
+      "atomic_number": 113,
+      "symbol": "Nh",
+      "name": "nihonium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:114",
+      "atomic_number": 114,
+      "symbol": "Fl",
+      "name": "flerovium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:115",
+      "atomic_number": 115,
+      "symbol": "Mc",
+      "name": "moscovium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:116",
+      "atomic_number": 116,
+      "symbol": "Lv",
+      "name": "livermorium",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:117",
+      "atomic_number": 117,
+      "symbol": "Ts",
+      "name": "tennessine",
+      "scope": "element identity only"
+    },
+    {
+      "key": "element:118",
+      "atomic_number": 118,
+      "symbol": "Og",
+      "name": "oganesson",
+      "scope": "element identity only"
+    }
+  ],
+  "units": [
+    {
+      "key": "unit:m",
+      "symbol": "m",
+      "quantity": "length",
+      "dimension": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "key": "unit:kg",
+      "symbol": "kg",
+      "quantity": "mass",
+      "dimension": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "key": "unit:s",
+      "symbol": "s",
+      "quantity": "time",
+      "dimension": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "key": "unit:A",
+      "symbol": "A",
+      "quantity": "electric_current",
+      "dimension": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "key": "unit:K",
+      "symbol": "K",
+      "quantity": "thermodynamic_temperature",
+      "dimension": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "key": "unit:mol",
+      "symbol": "mol",
+      "quantity": "amount_of_substance",
+      "dimension": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "key": "unit:cd",
+      "symbol": "cd",
+      "quantity": "luminous_intensity",
+      "dimension": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "constants": [
+    {
+      "key": "constant:delta_nu_Cs",
+      "symbol": "delta_nu_Cs",
+      "decimal": "9192631770",
+      "unit": "Hz",
+      "exact": true
+    },
+    {
+      "key": "constant:c",
+      "symbol": "c",
+      "decimal": "299792458",
+      "unit": "m/s",
+      "exact": true
+    },
+    {
+      "key": "constant:h",
+      "symbol": "h",
+      "decimal": "6.62607015e-34",
+      "unit": "J s",
+      "exact": true
+    },
+    {
+      "key": "constant:e",
+      "symbol": "e",
+      "decimal": "1.602176634e-19",
+      "unit": "C",
+      "exact": true
+    },
+    {
+      "key": "constant:k",
+      "symbol": "k",
+      "decimal": "1.380649e-23",
+      "unit": "J/K",
+      "exact": true
+    },
+    {
+      "key": "constant:N_A",
+      "symbol": "N_A",
+      "decimal": "6.02214076e23",
+      "unit": "1/mol",
+      "exact": true
+    },
+    {
+      "key": "constant:K_cd",
+      "symbol": "K_cd",
+      "decimal": "683",
+      "unit": "lm/W",
+      "exact": true
+    }
+  ],
+  "material_roles": [
+    {
+      "key": "material-role:substrate",
+      "meaning": "supporting material or layer"
+    },
+    {
+      "key": "material-role:conductor",
+      "meaning": "electrical or thermal conduction role; property data required"
+    },
+    {
+      "key": "material-role:dielectric",
+      "meaning": "electric insulation/polarisation role; frequency and state required"
+    },
+    {
+      "key": "material-role:structural",
+      "meaning": "load-carrying role; grade and mechanical evidence required"
+    },
+    {
+      "key": "material-role:coating",
+      "meaning": "surface layer; thickness and process required"
+    },
+    {
+      "key": "material-role:bond",
+      "meaning": "joining layer; cure and interface evidence required"
+    }
+  ],
+  "part_roles": [
+    {
+      "key": "part-role:bolt",
+      "atlas_parent": "CGA-M-014",
+      "required_instance_fields": [
+        "thread_system",
+        "nominal_diameter",
+        "pitch",
+        "length",
+        "material_grade",
+        "head_geometry",
+        "thread_tolerance",
+        "source_specification"
+      ]
+    },
+    {
+      "key": "part-role:nut",
+      "atlas_parent": "CGA-M-014",
+      "required_instance_fields": [
+        "thread_system",
+        "nominal_diameter",
+        "pitch",
+        "material_grade",
+        "nut_geometry",
+        "thread_tolerance",
+        "source_specification"
+      ]
+    },
+    {
+      "key": "part-role:washer",
+      "atlas_parent": "CGA-M-014",
+      "required_instance_fields": [
+        "inner_diameter",
+        "outer_diameter",
+        "thickness",
+        "material_grade",
+        "source_specification"
+      ]
+    }
+  ],
+  "assembly_contract": {
+    "atlas_parent": "CGA-M-014",
+    "roles": [
+      "part-role:bolt",
+      "part-role:nut",
+      "part-role:washer"
+    ],
+    "washer_optional": true,
+    "interface_constraints": [
+      "matching thread system, nominal diameter and pitch",
+      "compatible thread tolerances verified from specification",
+      "geometry and clamping stack checked",
+      "material and environment compatibility assessed"
+    ],
+    "state": "TEMPLATE_ONLY",
+    "numeric_load_or_torque_claimed": false
+  },
+  "boundaries": [
+    "No isotope catalogue or atomic weight data implied by element identity.",
+    "Material role is not chemical composition, measured material property or supplier-grade identity.",
+    "Exact dimensions, material grade, thread standard, tolerances, load cases and qualification required before instance admission.",
+    "No new root, scheduler, store, native Object_ID or physical qualification."
+  ]
+}

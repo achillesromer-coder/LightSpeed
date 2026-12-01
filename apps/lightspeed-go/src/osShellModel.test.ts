@@ -6,6 +6,10 @@ import {
   routeOperationalFloor,
   shellViewFromSearch,
   WORKFLOW_STAGES,
+  UNISPACE_FACETS,
+  resolveUniSpaceFacet,
+  initialShellPanels,
+  toggleShellPanel,
 } from "./osShellModel";
 
 describe("Cognigrex OS shell model", () => {
@@ -51,6 +55,39 @@ describe("Cognigrex OS shell model", () => {
   it("opens a bounded workspace requested by a compatibility URL", () => {
     expect(shellViewFromSearch("?view=system", "activity")).toBe("system");
     expect(shellViewFromSearch("view=not-a-view", "activity")).toBe("command");
+    expect(shellViewFromSearch("", "filespace")).toBe("filespace");
+    expect(shellViewFromSearch("?view=filespace", "activity")).toBe("filespace");
     expect(shellViewFromSearch("", "activity")).toBe("activity");
+  });
+
+  it("resolves seven UI contexts to existing views, never to privileged authority", () => {
+    expect(UNISPACE_FACETS.map(({ id }) => id)).toEqual([
+      "profilespace", "filespace", "dataspace", "socialspace",
+      "printspace", "intelligencespace", "systemspace",
+    ]);
+    expect(resolveUniSpaceFacet("filespace")?.view).toBe("filespace");
+    for (const facet of UNISPACE_FACETS) {
+      expect(["command", "activity", "objects", "system", "sources", "filespace"]).toContain(facet.view);
+      expect(facet.status).toBe("projection-only");
+      expect(resolveUniSpaceFacet(facet.id)).toBe(facet);
+    }
+    expect(resolveUniSpaceFacet("mintspace")).toBeUndefined();
+    expect(resolveUniSpaceFacet(null)).toBeUndefined();
+  });
+});
+
+describe("converged shell presentation", () => {
+  it("keeps navigation and inspector independently retractable", () => {
+    const start = initialShellPanels(true);
+    const left = toggleShellPanel(start, "navigation");
+    expect(left).toEqual({navigation:false, inspector:true});
+    expect(toggleShellPanel(left, "inspector")).toEqual({navigation:false, inspector:false});
+    expect(start).toEqual({navigation:true, inspector:true});
+    expect(toggleShellPanel(left, "navigation")).toEqual(start);
+  });
+  it("starts compact on narrow screens without changing the six existing views", () => {
+    expect(initialShellPanels(false)).toEqual({navigation:false, inspector:false});
+    expect(normalizeShellView("filespace")).toBe("filespace");
+    expect(normalizeShellView("activity")).toBe("activity");
   });
 });
