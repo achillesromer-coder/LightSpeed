@@ -4,6 +4,7 @@ import os
 import json
 import sys
 import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 
@@ -92,12 +93,24 @@ def start_local_bridge(root: Path) -> None:
         name="lightspeed-ls-go-job-consumer",
         daemon=True,
     )
-    app.add_event_handler("startup", thread.start)
+    previous_lifespan = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def host_lifespan(application):
+        async with previous_lifespan(application) as state:
+            thread.start()
+            try:
+                yield state
+            finally:
+                consumer.stop()
+                thread.join(timeout=3.0)
+
+    app.router.lifespan_context = host_lifespan
     try:
         start_server(root=root, app=app)
     finally:
         consumer.stop()
-        if thread.ident is not None:
+        if thread.ident is not None and thread.is_alive():
             thread.join(timeout=3.0)
 
 

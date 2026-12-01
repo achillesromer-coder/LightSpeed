@@ -125,9 +125,13 @@ def test_host_adapter_prepares_app_before_consumer_dispatch(tmp_path, monkeypatc
     monkeypatch.setattr(MODULE, "configure_runtime_layout", lambda: (tmp_path,tmp_path,tmp_path))
     monkeypatch.setattr(MODULE, "verify_host_services", lambda canonical,d,s: events.append(("verify",d,s)))
     monkeypatch.setattr(ls_go_bridge, "_try_get_services", lambda root:(db,storage))
-    class App:
-        def add_event_handler(self, name, callback): self.startup=callback
-    app=App()
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    app=FastAPI()
+
+    @app.get("/probe")
+    def probe():
+        return {"ok": True}
     def build(root, services):
         assert services==(db,storage)
         events.append("app");return app
@@ -140,7 +144,9 @@ def test_host_adapter_prepares_app_before_consumer_dispatch(tmp_path, monkeypatc
     monkeypatch.setattr(ls_go_job_consumer,"LSGoJobConsumer",Consumer)
     def serve(root, *, app):
         assert events==[("verify",db,storage),"app",("consumer",db)]
-        app.startup()
+        with TestClient(app) as client:
+            assert client.get("/probe").json()=={"ok":True}
+            assert "dispatch" in events
     monkeypatch.setattr(ls_go_bridge,"start_server",serve)
     MODULE.start_local_bridge(tmp_path)
     assert "dispatch" in events and "stop" in events
