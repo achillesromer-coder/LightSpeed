@@ -1626,12 +1626,12 @@ def _read_pinned_atlas_row(*, stamp, expected_index, expected_occurrence, query,
         raise CGXCrossAnalysisError("atlas carrier invalid or unavailable") from exc
 
 
-def create_app(root: Path | str) -> FastAPI:
+def create_app(root: Path | str, *, services=None) -> FastAPI:
     # Preserve the stable D:\LightSpeed operator namespace. Path.resolve()
     # follows the App junction to its C-drive backing target and makes one
     # physical shell appear to be a second authority in status receipts.
     shell_root = Path(root).absolute()
-    db, storage = _try_get_services(shell_root)
+    db, storage = _try_get_services(shell_root) if services is None else services
     credential_store = (
         CredentialStore(db)
         if callable(getattr(db, "execute_query", None))
@@ -2859,8 +2859,8 @@ def create_app(root: Path | str) -> FastAPI:
     return app
 
 
-def start_server(root: Path | str, host: str = "127.0.0.1", port: int = 8765) -> None:
-    uvicorn.run(create_app(root), host=host, port=port, log_level="info")
+def start_server(root: Path | str, host: str = "127.0.0.1", port: int = 8765, *, app: FastAPI | None = None) -> None:
+    uvicorn.run(create_app(root) if app is None else app, host=host, port=port, log_level="info")
 
 
 if __name__ == "__main__":
