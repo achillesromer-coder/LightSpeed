@@ -458,12 +458,13 @@ class LSGoJobConsumer:
     without executing free-form instruction text.
     """
 
-    def __init__(self, shell_root: Path | str, *, db: Any | None = None) -> None:
+    def __init__(self, shell_root: Path | str, *, db: Any | None = None, dispatch_enabled=None) -> None:
         # Keep the canonical D:\LightSpeed operator namespace in durable
         # receipts instead of resolving the App junction to its C: backing.
         self.shell_root = Path(shell_root).absolute()
         self.db = db if db is not None else _try_get_db(self.shell_root)
         self._stop = threading.Event()
+        self._dispatch_enabled = dispatch_enabled
         self._job_columns_cache: set[str] | None = None
         self._task_columns_cache: set[str] | None = None
         self._cpu_pressure_hold = False
@@ -1655,12 +1656,21 @@ class LSGoJobConsumer:
                 "terminal_count":sum(counts.get(k,0) for k in ("completed","blocked","held")),
                 "execution_authorized":False,"native_admitted":False}
 
+    def dispatch_enabled(self) -> bool:
+        if self._dispatch_enabled is None:
+            return True
+        try:
+            return self._dispatch_enabled() is True
+        except Exception:
+            return False
+
     def process_once(self, limit: int = 8) -> dict[str, Any]:
         pool=self.execution_pool_review()
-        jobs = self.pending_jobs(limit=limit) if pool["state"]=="ready_for_claim_review" else []
+        enabled = self.dispatch_enabled()
+        jobs = self.pending_jobs(limit=limit) if enabled and pool["state"]=="ready_for_claim_review" else []
         results: list[dict[str, Any]] = []
         for job in jobs:
-            if self._stop.is_set():
+            if self._stop.is_set() or not self.dispatch_enabled():
                 break
             receipt = self.process_job(job)
             if receipt:
@@ -1669,7 +1679,8 @@ class LSGoJobConsumer:
         summary = {
             "schema_version": CONSUMER_SCHEMA,
             "checked_utc": utc_now_iso(),
-            "state": ("ready" if final_pool["state"]=="ready_for_claim_review" else final_pool["state"]),
+            "state": ("dispatch_paused" if not self.dispatch_enabled() else "ready" if final_pool["state"]=="ready_for_claim_review" else final_pool["state"]),
+            "host_dispatch_enabled": self.dispatch_enabled(),
             "execution_pool":final_pool,
             "shell_root": str(self.shell_root),
             "pending_seen": len(jobs),

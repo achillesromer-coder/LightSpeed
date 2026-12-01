@@ -3296,9 +3296,9 @@
       "sha256": "8efc3372e032bcb1c156c93aa67b7fbe77a63ee696b77e021cd74be6a29a7f50"
     },
     {
-      "bytes": 128457,
+      "bytes": 128564,
       "path": "LightSpeed_Runtime/lightspeed_runtime/ls_go_bridge.py",
-      "sha256": "038045d19eb6eaf0bfb922c8d961205c05b998c1d66fe0443739934b7883e3b3"
+      "sha256": "f76b269b4d091d3c8d957d018238f2500288cc60412f34539da3d7b72a5e0781"
     },
     {
       "bytes": 11584,
@@ -3586,9 +3586,9 @@
       "sha256": "d1126272d12328cca836a63751935b3b4b8ba63e78a3a4061d01f37169c97311"
     },
     {
-      "bytes": 94754,
+      "bytes": 95252,
       "path": "LightSpeed_Runtime/lightspeed_runtime/ls_go_job_consumer.py",
-      "sha256": "6c375992b55036adf02d0553c6a0ea99fd565448f0ec2a6c3837fbb657f7001e"
+      "sha256": "4fed73a585b19abccbcea5966096def364bbd33d5bae4ca52878f4c381af69bf"
     },
     {
       "bytes": 30898,
