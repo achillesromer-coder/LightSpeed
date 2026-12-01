@@ -1964,3 +1964,50 @@ def qualify_manual_source_pointer(raw: bytes, expected_sha256: str, *, read_sour
     except (OSError,ValueError) as exc:
         return dict(result,reason="SOURCE_READ_HELD",error_type=type(exc).__name__)
     return dict(result,state="byte_integrity_verified",source_sha256=d["sha256"])
+
+
+def qualify_content_locator_pointer(raw: bytes, expected_sha256: str, *, read_source, max_bytes: int = 1048576) -> dict[str, Any]:
+    """Verify a current CAS locator, not a historical source digest.
+
+    Only registered content-store path shapes are eligible; the host reader
+    must enforce the approved root, exact occurrence, stable bytes and ACL.
+    The original pointer and its absent historical digest remain unchanged.
+    """
+    result=qualify_manual_source_pointer(raw,expected_sha256,read_source=lambda *args: (_ for _ in ()).throw(SourceIntakeError("locator-only read")),max_bytes=max_bytes)
+    if result.get("reason")!="NO_PRIOR_SOURCE_DIGEST":
+        raise SourceIntakeError("locator bridge requires absent historical digest")
+    d=json.loads(raw,object_pairs_hook=_source_series_unique_keys)
+    parts=d["relative"].replace("\\","/").split("/")
+    claim=parts[-1]
+    base=dict(result,locator_digest_claim=None,historical_source_digest_verified=False,content_reusable_candidate=False)
+    if (d["disposition"]!="BINARY_OR_UNKNOWN_FORMAT_UNRESOLVED"
+        or any(p in ("",".","..") or ":" in p or "\x00" in p for p in parts)
+        or not any(p.casefold() in {"objects","object_store","cas","blobs","blocks"} for p in parts[:-1])
+        or not re.fullmatch(r"[0-9a-f]{64}",claim)):
+        return dict(base,reason="UNQUALIFIED_CONTENT_LOCATOR")
+    base["locator_digest_claim"]=claim
+    if type(d["size"]) is not int or d["size"]<0 or type(d["mtime_ns"]) is not int or d["mtime_ns"]<0:
+        return dict(base,reason="INVALID_SOURCE_STAT")
+    if d["size"]>max_bytes:return dict(base,state="deferred",reason="BYTE_BUDGET")
+    try:
+        data,mtime_ns=read_source(d["relative"],d["original_path"],d["size"])
+        if type(data) is not bytes or len(data)>max_bytes:raise SourceIntakeError("reader contract")
+        base["bytes_read"]=len(data)
+        observed=hashlib.sha256(data).hexdigest()
+        base["observed_sha256"]=observed
+        if observed!=claim:return dict(base,reason="LOCATOR_DIGEST_MISMATCH")
+        if len(data)!=d["size"] or mtime_ns!=d["mtime_ns"]:return dict(base,reason="SOURCE_REVISION_MISMATCH")
+    except (OSError,ValueError) as exc:
+        return dict(base,reason="SOURCE_READ_HELD",error_type=type(exc).__name__)
+    representation="opaque_content_addressed_payload"
+    if len(data)<=512:
+        try:node=json.loads(data,object_pairs_hook=_source_series_unique_keys)
+        except (ValueError,UnicodeError):node=None
+        if type(node) is dict:
+            valid=lambda k:type(k) is str and re.fullmatch(r"[0-9a-f]{64}",k) is not None
+            if set(node)=={"kind","blob"} and node["kind"]=="leaf" and valid(node["blob"]):
+                representation="ternary_leaf_shape"
+            elif set(node)=={"kind","children"} and node["kind"]=="branch" and type(node["children"]) is list and 1<=len(node["children"])<=3 and all(valid(k) for k in node["children"]):
+                representation="ternary_branch_shape"
+    return dict(base,state="locator_digest_verified",reason=None,content_identity="src:"+claim,
+        observed_representation=representation,content_reusable_candidate=True)
