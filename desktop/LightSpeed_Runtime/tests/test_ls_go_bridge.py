@@ -600,6 +600,45 @@ def test_persistent_command_index_is_bounded_restartable_and_preserves_mtime(tmp
     assert queue_path.stat().st_mtime_ns == appended_mtime_ns
 
 
+
+@pytest.mark.parametrize("variant", ["archive", "tampered", "action", "unlinked", "running", "wrong_command"])
+def test_persistent_index_legacy_v1_is_archival_only(tmp_path, variant):
+    queue_path = tmp_path / "legacy.jsonl"
+    database = CommandFixtureDatabase(tmp_path / "identity.db")
+    envelope = command_payload(command_id="LSGO-ARCHIVAL-001")
+    contract = ls_go_bridge._command_contract(envelope)
+    contract.pop("action_type")
+    original = ls_go_bridge._canonical_sha256(contract)
+    envelope["canonical_payload_sha256"] = original
+    if variant == "tampered":
+        envelope["instruction"] += " modified"
+    if variant == "action":
+        envelope["action_type"] = "local_floor_wakeup"
+    queue_path.write_text(json.dumps(envelope) + "\n", encoding="utf-8")
+    with database.get_connection() as connection:
+        status = "running" if variant == "running" else "completed"
+        connection.execute("INSERT INTO tasks (id,status) VALUES (1,?)", (status,))
+        connection.execute("INSERT INTO jobs (id,task_id,job_type,status,params_json) VALUES (1,1,?,?,?)",
+                           ("ls_go_command", status, json.dumps({"command_id": "OTHER" if variant == "wrong_command" else envelope["command_id"]})))
+        connection.execute(
+            "INSERT INTO ls_go_command_identities (command_id,canonical_payload_sha256,queue_state,task_id,job_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
+            (envelope["command_id"], original, "queued", 1 if variant != "unlinked" else None,
+             1 if variant != "unlinked" else None, "old", "old"),
+        )
+    index = ls_go_bridge._PersistentCommandEnvelopeIndex(database, queue_path)
+    if variant != "archive":
+        with pytest.raises(ls_go_bridge.CommandQueueIndexStale):
+            index.synchronize()
+        return
+    assert index.synchronize()["complete"]
+    with database.get_connection() as connection:
+        row = connection.execute("SELECT canonical_payload_sha256,job_id,task_id FROM ls_go_command_identities").fetchone()
+        assert tuple(row) == (original, 1, 1)
+        assert connection.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 1
+        assert connection.execute("SELECT status FROM jobs").fetchone()[0] == "completed"
+    assert ls_go_bridge._command_payload_sha256(envelope) != original
+
+
 def test_persistent_command_index_fails_closed_on_truncation(tmp_path):
     queue_path = tmp_path / "ls_go_command_queue.jsonl"
     original = command_payload(command_id="LSGO-INDEX-BASE")

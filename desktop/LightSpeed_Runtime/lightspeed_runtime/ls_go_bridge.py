@@ -730,15 +730,53 @@ class _PersistentCommandEnvelopeIndex:
         command_id = str(envelope["command_id"])
         computed_hash = _command_payload_sha256(envelope)
         declared_hash = str(envelope.get("canonical_payload_sha256") or computed_hash)
-        if declared_hash != computed_hash:
-            raise CommandQueueIndexStale(
-                f"command queue payload hash mismatch for {command_id!r}"
-            )
         cursor.execute(
-            "SELECT canonical_payload_sha256 FROM ls_go_command_identities WHERE command_id = ?",
+            "SELECT canonical_payload_sha256, job_id, task_id FROM ls_go_command_identities WHERE command_id = ?",
             (command_id,),
         )
         existing = cursor.fetchone()
+        if declared_hash != computed_hash:
+            # Only recognise an existing terminal v1 archival record. Never
+            # create an identity or grant execution from a legacy digest.
+            record = _row_mapping(cursor, existing) if existing else {}
+            legacy = _command_contract(envelope)
+            legacy.pop("action_type", None)
+            eligible = (
+                envelope.get("schema_version") == "lightspeed-go-command-v1"
+                and not any(key in envelope for key in (
+                    "action_type", "action_payload", "frontier_request", "frontier_authenticated_actor"
+                ))
+                and record.get("canonical_payload_sha256") == declared_hash
+                and type(record.get("job_id")) is int
+                and type(record.get("task_id")) is int
+                and _canonical_sha256(legacy) == declared_hash
+            )
+            if eligible:
+                cursor.execute(
+                    "SELECT task_id, status, params_json FROM jobs WHERE id = ? AND job_type = ?",
+                    (record["job_id"], "ls_go_command"),
+                )
+                job = cursor.fetchone()
+                linked = _row_mapping(cursor, job) if job else {}
+                cursor.execute("SELECT status FROM tasks WHERE id = ?", (record["task_id"],))
+                task = cursor.fetchone()
+                task_record = _row_mapping(cursor, task) if task else {}
+                try:
+                    params = json.loads(linked.get("params_json") or "{}")
+                except (ValueError, TypeError):
+                    params = None
+                eligible = (
+                    linked.get("task_id") == record["task_id"]
+                    and linked.get("status") in {"completed", "blocked", "held"}
+                    and task_record.get("status") == linked.get("status")
+                    and isinstance(params, dict)
+                    and params.get("command_id") == command_id
+                )
+            if not eligible:
+                raise CommandQueueIndexStale(
+                    f"command queue payload hash mismatch for {command_id!r}"
+                )
+            computed_hash = declared_hash
         if existing:
             existing_hash = str(_row_mapping(cursor, existing)["canonical_payload_sha256"])
             if existing_hash != computed_hash:
