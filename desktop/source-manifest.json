@@ -3536,9 +3536,9 @@
       "sha256": "9f664956431ff7596d6fa80c9aa78c0db4ae725084675dfb19b77a196da5f438"
     },
     {
-      "bytes": 28883,
+      "bytes": 37657,
       "path": "LightSpeed_Runtime/lightspeed_runtime/cgx_capability_registry.py",
-      "sha256": "00040e99c7396fef0e196f0514ea8e96aa793331e5af82e116e0815489ff8ae9"
+      "sha256": "493f9c2ad92ceec47241148347736ba5a758908698a83591da0ac69e17905300"
     },
     {
       "bytes": 52257,
