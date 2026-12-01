@@ -51,3 +51,51 @@ def test_wrong_expectation():
     a=obs("a","yes","2026-11-30T00:00:00+00:00")
     x=experience_expectation(ID,"wrong",H,"held:unregistered",a)
     with pytest.raises(ValueError):obs("b","yes","2026-12-01T00:00:00+00:00",a,x)
+
+
+from lightspeed_runtime.source_intake import qualify_content_locator_pointer
+
+def cas_pointer(data=b"abc",relative=None,**kw):
+    claim=hashlib.sha256(data).hexdigest()
+    relative=relative if relative is not None else "objects/"+claim
+    return pointer(data,relative=relative,original_path="fixture/"+relative,sha256=None,disposition="BINARY_OR_UNKNOWN_FORMAT_UNRESOLVED",**kw)
+
+def test_locator_exact_and_occurrence():
+    a,h=cas_pointer();b,j=cas_pointer(relative="second/objects/"+hashlib.sha256(b"abc").hexdigest())
+    x=qualify_content_locator_pointer(a,h,read_source=lambda *args:(b"abc",1))
+    y=qualify_content_locator_pointer(b,j,read_source=lambda *args:(b"abc",1))
+    assert x["state"]==y["state"]=="locator_digest_verified"
+    assert x["content_identity"]==y["content_identity"] and x["source_record_sha256"]!=y["source_record_sha256"]
+    assert x["historical_source_digest_verified"] is False and x["semantic_review_completed"] is False
+    assert x["native_admitted"] is False and x["execution_authorized"] is False
+    assert x["expected_source_sha256"] is None
+
+@pytest.mark.parametrize("prefix",["../objects/","/objects/","C:/objects/","objects//","other/","objects/./"])
+def test_locator_scope(prefix):
+    raw,h=cas_pointer(relative=prefix+hashlib.sha256(b"abc").hexdigest())
+    r=qualify_content_locator_pointer(raw,h,read_source=lambda *a:pytest.fail("unsafe read"))
+    assert r["reason"]=="UNQUALIFIED_CONTENT_LOCATOR"
+
+@pytest.mark.parametrize("data,mtime,reason",[(b"bad",1,"LOCATOR_DIGEST_MISMATCH"),(b"abc",2,"SOURCE_REVISION_MISMATCH")])
+def test_locator_changed(data,mtime,reason):
+    raw,h=cas_pointer()
+    r=qualify_content_locator_pointer(raw,h,read_source=lambda *a:(data,mtime))
+    assert r["state"]=="held" and r["reason"]==reason and not r["content_reusable_candidate"]
+
+def test_locator_budget_and_authority():
+    raw,h=cas_pointer()
+    assert qualify_content_locator_pointer(raw,h,read_source=lambda *a:pytest.fail("read"),max_bytes=2)["reason"]=="BYTE_BUDGET"
+    raw,h=cas_pointer(native_admission=True)
+    with pytest.raises(SourceIntakeError):qualify_content_locator_pointer(raw,h,read_source=lambda *a:pytest.fail("read"))
+
+def test_locator_ternary_shape_not_semantic():
+    data=json.dumps({"kind":"leaf","blob":"a"*64},separators=(",",":")).encode()
+    raw,h=cas_pointer(data)
+    r=qualify_content_locator_pointer(raw,h,read_source=lambda *a:(data,1))
+    assert r["observed_representation"]=="ternary_leaf_shape"
+    assert not r["semantic_review_completed"]
+
+def test_locator_reader_denial():
+    raw,h=cas_pointer()
+    def deny(*a):raise PermissionError("host ACL")
+    assert qualify_content_locator_pointer(raw,h,read_source=deny)["reason"]=="SOURCE_READ_HELD"
