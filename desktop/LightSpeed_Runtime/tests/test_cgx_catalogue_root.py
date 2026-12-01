@@ -31,3 +31,13 @@ def test_missing_installed_snapshot_never_falls_back_to_drive_root(tmp_path):
     module = tmp_path / "Core" / "lightspeed_runtime" / "cgx_capability_registry.py"
     module.parent.mkdir(parents=True)
     assert resolve_cgx_catalogue_root(module) == tmp_path / "Core" / "cgx_catalogue"
+
+def test_physical_runtime_directory_never_uses_ancestor_catalogue(tmp_path):
+    module = tmp_path / "LightSpeed_Consolidated" / "LightSpeed_Runtime" / "lightspeed_runtime" / "cgx_object_context.py"
+    module.parent.mkdir(parents=True)
+    for rel in ("cgx/domain_templates/plugin_capability_routes.json",
+                "plugins/source/selector_shortcalls.json"):
+        decoy = tmp_path / rel
+        decoy.parent.mkdir(parents=True, exist_ok=True)
+        decoy.write_text("{}", encoding="utf-8")
+    assert resolve_cgx_catalogue_root(module) == module.parents[1] / "cgx_catalogue"

@@ -106,6 +106,10 @@ CGX_CATALOGUE_FIXED = (
     "plugins/source/selector_shortcalls.json",
     "plugins/source/selector_packages.json",
     "UniSpace/product.json",
+    # Exact lineage metadata only. Never include private data or geometry blobs.
+    "data/digital-twin/twin_record_source_lineage_2026-09-14.json",
+    "data/digital-twin/complete_digital_asset_manifest_2026-09-12.json",
+    "cgx/domain_templates/domain_child_identity_registry.json",
 )
 
 

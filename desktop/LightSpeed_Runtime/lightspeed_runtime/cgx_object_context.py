@@ -17,7 +17,16 @@ import unicodedata
 from typing import Any
 
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# Preserve the established standalone object-reader entry point used by the
+# resident LOAD loop, while using one shared catalogue-location implementation.
+if __package__ == "lightspeed_runtime":
+    from lightspeed_runtime.cgx_catalogue_root import resolve_cgx_catalogue_root
+else:
+    import runpy
+    resolve_cgx_catalogue_root = runpy.run_path(
+        str(Path(__file__).resolve().with_name("cgx_catalogue_root.py"))
+    )["resolve_cgx_catalogue_root"]
+REPO_ROOT = resolve_cgx_catalogue_root(Path(__file__))
 DEFAULT_LINEAGE_PATH = REPO_ROOT / "data" / "digital-twin" / "twin_record_source_lineage_2026-09-14.json"
 DEFAULT_MANIFEST_PATH = REPO_ROOT / "data" / "digital-twin" / "complete_digital_asset_manifest_2026-09-12.json"
 DEFAULT_DOMAIN_IDENTITY_PATH = REPO_ROOT / "cgx" / "domain_templates" / "domain_child_identity_registry.json"

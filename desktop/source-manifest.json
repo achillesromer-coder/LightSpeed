@@ -3551,9 +3551,9 @@
       "sha256": "5558ca28757e4714e790c294de34d31cece6ec5183197cd57009d4cf927419f0"
     },
     {
-      "bytes": 35532,
+      "bytes": 35997,
       "path": "LightSpeed_Runtime/lightspeed_runtime/cgx_object_context.py",
-      "sha256": "0e631f12fb0f0f1d3b5f206d0a5d0ef72541092396fd903437e698ef5c1f9a94"
+      "sha256": "464449b6191877038fbfe4b62689b0bbd03cd5677fbe7acf57433ba38d3f102c"
     },
     {
       "bytes": 13982,
@@ -3716,9 +3716,9 @@
       "sha256": "97727d2d89bf3d496d268ef971905b6515f1ca9d07d3a9bd0fe0165b9145027c"
     },
     {
-      "bytes": 1260,
+      "bytes": 1169,
       "path": "LightSpeed_Runtime/lightspeed_runtime/cgx_catalogue_root.py",
-      "sha256": "7f955f93e19e6fb3f4c7fd04c03e32d63e31f282c74a6fe9e6117df7d1465c27"
+      "sha256": "7bd167519cbf8bbcf0891671520e89df1d75c943533a1a905a9330df3f893a69"
     },
     {
       "bytes": 5619,
