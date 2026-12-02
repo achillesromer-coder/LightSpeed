@@ -103,4 +103,34 @@ throws(()=>P.composeMapOverlays({...view,entries:[{...geo,geometry:[{type:'point
 throws(()=>P.composeMapOverlays({...view,body_id:'saturn',frame:'IAU_SATURN',entries:[{...geo,envelope:{...sat,layer:'terrain'}}]},cam),'OVERLAY_LAYER_NOT_APPLICABLE_OR_UNQUALIFIED');
 throws(()=>P.composeMapOverlays({...view,body_id:'mars',frame:'IAU_MARS',entries:[{...geo,envelope:{...env,layer:'ecology'}}]},cam),'OVERLAY_LAYER_NOT_APPLICABLE_OR_UNQUALIFIED');
 
+
+/* Synthetic fixed-field fixtures; no original source records committed. */
+const wxRow=(date,flux=' 80.0')=>{
+ const row=Array(130).fill(' ');const put=(a,b,v)=>{const s=String(v).padStart(b-a+1,' ');if(s.length!==b-a+1)throw Error('fixture width');for(let i=0;i<s.length;i++)row[a-1+i]=s[i];};
+ put(1,10,date.replace(/-/g,' '));put(12,15,2500);put(17,18,10);
+ for(let i=0;i<8;i++){put(20+i*3,21+i*3,10);put(48+i*4,50+i*4,4);}
+ put(44,46,80);put(80,82,4);put(84,86,'0.2');put(88,88,1);put(90,92,20);put(94,98,flux);put(100,100,0);put(114,118,' 82.0');return row.join('');
+};
+const wxText=(rows,extra='')=>'DATATYPE CssiSpaceWeather\nVERSION 1.2\nUPDATED 2025 Mar 21 12:40:00.00\nNUM_OBSERVED_POINTS '+rows.length+'\nBEGIN OBSERVED\n'+rows.join('\n')+'\nEND OBSERVED\n'+extra;
+const wx=P.parseSpaceWeatherText(wxText([wxRow('2025-03-20')]));
+eq(wx.records.length,1);eq(wx.records[0].kp_times10,Array(8).fill(10));eq(wx.records[0].f107_adjusted_sfu,80);eq(wx.records[0].f107_observed_column_sfu,82);eq(wx.records[0].f107_adjusted_center81_sfu,null);eq(wx.spatial_field,false);eq(wx.live_data,false);eq(wx.raw_bytes_verified,false);ok(Object.isFrozen(wx.records[0].ap));
+const more=P.parseSpaceWeatherText(wxText([wxRow('2025-03-19'),wxRow('2025-03-20')]));
+const cmp=P.compareSpaceWeatherSnapshots(wx,more);eq(cmp.exact_record_overlap,1);eq(cmp.right_only,1);eq(cmp.left_contained,true);eq(cmp.delete_authorised,false);
+const different=P.parseSpaceWeatherText(wxText([wxRow('2025-03-20',' 81.0')]));
+eq(P.compareSpaceWeatherSnapshots(wx,different).conflicting_shared_records,1);eq(P.compareSpaceWeatherSnapshots(wx,different).left_contained,false);
+const extra='NUM_MONTHLY_FIT_POINTS 1\nMONTHLY_FIT_TYPE CSSI synthetic_fixture\nBEGIN MONTHLY_FIT\n'+wxRow('2026-12-01')+'\nEND MONTHLY_FIT\n';
+const monthly=P.parseSpaceWeatherText(wxText([wxRow('2025-03-20')],extra));
+eq(monthly.monthly_fit_type,'CSSI synthetic_fixture');
+const context=P.spaceWeatherTemporalContext(monthly,'2026-12-02T00:00:00Z');
+eq(context.records.length,1);eq(context.records[0].section,'MONTHLY_FIT');eq(context.records[0].period,'MONTHLY_REFERENCE_NOT_DAILY');eq(context.live_data,false);eq(context.geometry,null);
+eq(P.spaceWeatherTemporalContext(wx,'2026-12-02T00:00:00Z').records.length,0);
+throws(()=>P.parseSpaceWeatherText(wxText([wxRow('2025-02-30')])),'SPACE_WEATHER_DATE_ORDER');
+throws(()=>P.parseSpaceWeatherText(wxText([wxRow('2025-03-20'),wxRow('2025-03-20')])),'SPACE_WEATHER_DATE_ORDER');
+throws(()=>P.parseSpaceWeatherText(wxText([wxRow('2025-03-20').slice(1)])),'SPACE_WEATHER_FIXED_WIDTH');
+throws(()=>P.parseSpaceWeatherText(wxText([wxRow('2025-03-20')]).replace('POINTS 1','POINTS 2')),'SPACE_WEATHER_SECTION_COUNT');
+throws(()=>P.parseSpaceWeatherText(wxText([wxRow('2025-03-20','  xx ')])),'SPACE_WEATHER_NUMERIC_FIELD');
+throws(()=>P.compareSpaceWeatherSnapshots(wx,{...wx,updated_utc:'2026-01-01T00:00:00Z'}),'SPACE_WEATHER_SNAPSHOT_MISMATCH');
+throws(()=>P.compareSpaceWeatherSnapshots(monthly,{...monthly,monthly_fit_type:'different'}),'SPACE_WEATHER_SNAPSHOT_MISMATCH');
+throws(()=>P.parseSpaceWeatherText(wxText([wxRow('2025-03-20')],extra.replace('BEGIN MONTHLY_FIT','MONTHLY_FIT_TYPE duplicate\nBEGIN MONTHLY_FIT'))),'SPACE_WEATHER_FIT_METADATA');
+
 console.log(JSON.stringify({status:'PASS',checks,planetary_bodies:P.bodyIds,scoped_extension:'titan',frame_math:'reference_only',source_envelopes:'reference_only_no_raw_acceptance'}));

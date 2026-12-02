@@ -270,5 +270,18 @@
     "scientific_validation": false,
     "native_registered": false,
     "ui_browser_acceptance_pending": true
+  },
+  "space_weather_temporal_adapter": {
+    "existing_kernel": "cgx/domain_templates/cgx_planetary_body_facet.js",
+    "format": "CSSI v1.2 fixed columns",
+    "documentation": "https://celestrak.org/SpaceData/SpaceWx-format.php",
+    "review_state": "HISTORICAL_TEXT_DECODE_AND_RECORD_COMPARISON_TESTED",
+    "source_custody": "Owner-held sources retained separately; no source bytes or private locators published",
+    "source_rights_approved": false,
+    "raw_bytes_verified": false,
+    "spatial_field": false,
+    "live_data": false,
+    "independent_scientific_validation": false,
+    "monthly_fit_not_observation": true
   }
 }

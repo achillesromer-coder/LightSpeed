@@ -207,6 +207,70 @@
       total_angular_samples:pointCount,native_registered:false,scientific_validation:false,review_only:true});
   }
 
+
+  // CSSI fixed-column reader; non-spatial temporal source, not live observations.
+  function parseSpaceWeatherText(text){
+    if(typeof text!=='string'||text.length>8000000)fail('SPACE_WEATHER_TEXT_BUDGET');
+    const lines=text.split(/\r?\n/);
+    if(lines.length>65000||lines[0]?.trim()!=='DATATYPE CssiSpaceWeather'||lines[1]?.trim()!=='VERSION 1.2')fail('SPACE_WEATHER_FORMAT');
+    const stamp=/^UPDATED (\d{4}) ([A-Z][a-z]{2}) (\d{2}) (\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?$/.exec(lines[2]?.trim()||'');
+    const month=stamp?['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(stamp[2])+1:0;
+    const updated=month?stamp[1]+'-'+String(month).padStart(2,'0')+'-'+stamp[3]+'T'+stamp[4]+(stamp[5]?'.'+stamp[5]:'')+'Z':'';
+    if(!validUtcEpoch(updated))fail('SPACE_WEATHER_UPDATE_TIME');
+    const counts=new Map(),completed=new Set(),records=[],last=new Map();
+    let section=null,fitType=null;
+    const number=(line,a,b,integer)=>{
+      const s=line.slice(a-1,b).trim();if(s==='')return null;
+      if(!(integer?/^[+-]?\d+$/:/^[+-]?\d+(?:\.\d+)?$/).test(s))fail('SPACE_WEATHER_NUMERIC_FIELD');
+      const n=Number(s);if(!Number.isFinite(n))fail('SPACE_WEATHER_NUMERIC_FIELD');return n;
+    };
+    for(const raw of lines.slice(3)){
+      const line=raw.trim();if(!line||line.startsWith('#'))continue;
+      let m=/^NUM_(OBSERVED|DAILY_PREDICTED|MONTHLY_PREDICTED|MONTHLY_FIT)_POINTS (\d+)$/.exec(line);
+      if(m){if(section||counts.has(m[1])||Number(m[2])>60000)fail('SPACE_WEATHER_SECTION_COUNT');counts.set(m[1],Number(m[2]));continue;}
+      m=/^MONTHLY_FIT_TYPE\s+([A-Za-z0-9_. -]{1,128})$/.exec(line);
+      if(m){if(section||fitType!==null||!counts.has('MONTHLY_FIT')||completed.has('MONTHLY_FIT'))fail('SPACE_WEATHER_FIT_METADATA');fitType=m[1];continue;}
+      m=/^BEGIN (OBSERVED|DAILY_PREDICTED|MONTHLY_PREDICTED|MONTHLY_FIT)$/.exec(line);
+      if(m){if(section||!counts.has(m[1])||completed.has(m[1]))fail('SPACE_WEATHER_SECTION_ORDER');section=m[1];last.set(section,{date:'',count:0});continue;}
+      m=/^END (OBSERVED|DAILY_PREDICTED|MONTHLY_PREDICTED|MONTHLY_FIT)$/.exec(line);
+      if(m){if(section!==m[1]||last.get(section).count!==counts.get(section))fail('SPACE_WEATHER_SECTION_COUNT');completed.add(section);section=null;continue;}
+      if(!section||raw.length!==130)fail('SPACE_WEATHER_FIXED_WIDTH');
+      const date=raw.slice(0,10).replace(/ /g,'-'),state=last.get(section);
+      if(!validUtcEpoch(date+'T00:00:00Z')||date<=state.date||(section.startsWith('MONTHLY')&&!date.endsWith('-01')))fail('SPACE_WEATHER_DATE_ORDER');
+      state.date=date;if(++state.count>counts.get(section))fail('SPACE_WEATHER_SECTION_COUNT');
+      const kp=Object.freeze(Array.from({length:8},(_,i)=>number(raw,20+i*3,21+i*3,true)));
+      const ap=Object.freeze(Array.from({length:8},(_,i)=>number(raw,48+i*4,50+i*4,true)));
+      records.push(Object.freeze({section,date,raw_record:raw,kp_times10:kp,ap,kp_sum_times10:number(raw,44,46,true),
+        ap_avg:number(raw,80,82,true),cp:number(raw,84,86,false),c9:number(raw,88,88,true),sunspots:number(raw,90,92,true),
+        f107_adjusted_sfu:number(raw,94,98,false),f107_observed_column_sfu:number(raw,114,118,false),flux_qualifier:number(raw,100,100,true),
+        bartels_rotation:number(raw,12,15,true),bartels_day:number(raw,17,18,true),
+        f107_adjusted_center81_sfu:number(raw,102,106,false),f107_adjusted_last81_sfu:number(raw,108,112,false),
+        f107_observed_center81_sfu:number(raw,120,124,false),f107_observed_last81_sfu:number(raw,126,130,false)}));
+    }
+    if(section||!completed.has('OBSERVED')||counts.size!==completed.size)fail('SPACE_WEATHER_SECTION_INCOMPLETE');
+    return Object.freeze({schema:'cgx/cssi-space-weather-review/1',updated_utc:updated,monthly_fit_type:fitType,records:Object.freeze(records),
+      counts:Object.freeze(Object.fromEntries(counts)),spatial_field:false,live_data:false,source_rights_approved:false,raw_bytes_verified:false});
+  }
+  function compareSpaceWeatherSnapshots(a,b){
+    if(a?.schema!=='cgx/cssi-space-weather-review/1'||b?.schema!==a.schema||a.updated_utc!==b.updated_utc||a.monthly_fit_type!==b.monthly_fit_type)fail('SPACE_WEATHER_SNAPSHOT_MISMATCH');
+    const key=r=>r.section+':'+r.date;
+    const index=new Map(b.records.map(r=>[key(r),r.raw_record]));
+    let exact=0,conflict=0,left_only=0;
+    for(const r of a.records){const k=key(r);if(!index.has(k))left_only++;else if(index.get(k)===r.raw_record)exact++;else conflict++;}
+    return Object.freeze({exact_record_overlap:exact,conflicting_shared_records:conflict,left_only,right_only:b.records.length-exact-conflict,
+      left_contained:!left_only&&!conflict,delete_authorised:false,source_occurrences_preserved:true,byte_identity_verified:false});
+  }
+  function spaceWeatherTemporalContext(snapshot,viewEpoch){
+    if(snapshot?.schema!=='cgx/cssi-space-weather-review/1'||!validUtcEpoch(viewEpoch))fail('SPACE_WEATHER_TEMPORAL_CONTEXT');
+    const day=viewEpoch.slice(0,10);
+    const records=snapshot.records.filter(r=>r.section.startsWith('MONTHLY')?r.date.slice(0,7)===day.slice(0,7):r.date===day)
+      .map(r=>Object.freeze({section:r.section,date:r.date,period:r.section.startsWith('MONTHLY')?'MONTHLY_REFERENCE_NOT_DAILY':'DAILY_REFERENCE',
+        kp_times10:r.kp_times10,ap:r.ap,f107_adjusted_sfu:r.f107_adjusted_sfu,flux_qualifier:r.flux_qualifier}));
+    return Object.freeze({schema:'cgx/space-weather-temporal-context/1',body_id:'earth',view_epoch_utc:viewEpoch,
+      source_updated_utc:snapshot.updated_utc,monthly_fit_type:snapshot.monthly_fit_type,records:Object.freeze(records),spatial_field:false,live_data:false,
+      observation_certified:false,geometry:null,review_only:true});
+  }
+
   function samplePalette(id,lat,lon){
     body(id);finite(lat);finite(lon);
     // Procedural visualization ONLY; RGB values are synthetic, NOT instrument observations.
@@ -262,5 +326,5 @@
   }
   return Object.freeze({bodies,bodyIds,layer_specs,body,location,wrapLongitude,radiusAt,bodyFixedXYZ,
     angularSeparation,greatCircleKm,normalisePressurePa,capability,bodyWorkset,validateFieldEnvelope,
-    samplePalette,createBodyAdapter,inspectFacet,projectOverlayPoint,composeMapOverlays});
+    samplePalette,createBodyAdapter,inspectFacet,projectOverlayPoint,composeMapOverlays,parseSpaceWeatherText,compareSpaceWeatherSnapshots,spaceWeatherTemporalContext});
 });
