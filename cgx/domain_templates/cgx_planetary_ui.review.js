@@ -5,7 +5,7 @@ const F=window.CGXPlanetaryFacet;
 const $=id=>document.getElementById(id),get=id=>$(id);if(!F||!$('cgxPlanetBody'))return;
 const bsel=$('cgxPlanetBody'), lsel=$('cgxPlanetLayer'),cv=$('cgxPlanetPreview'),stage=$('cgxPlanetStage'),stageCv=$('cgxPlanetStageCanvas');
 const status=$('cgxPlanetStatus'),catalogue=$('cgxPlanetCatalog'),coord=$('cgxPlanetCoords'),inpt=$('cgxPlanetSource'),sourceout=$('cgxPlanetSourceStatus');
-const DEG=Math.PI/180;let bodyId='earth',lon=16,lat=-10,pan=null;
+const DEG=Math.PI/180;let bodyId='earth',lon=16,lat=-10,pan=null,overlayInput=null;
 const write=(el,value)=>{el.textContent=String(value)};
 try{const saved=localStorage.getItem('cgx.planetary.selected_body');if(F.bodyIds.includes(saved))bodyId=saved;}catch{}
 bsel.value=bodyId;
@@ -38,6 +38,15 @@ function renderOn(target){
   ctx.strokeStyle='rgba(170,213,209,.25)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(midX,midY,R+.5,0,2*Math.PI);ctx.stroke();
   ctx.fillStyle='#e9f1eb';ctx.font='bold 16px system-ui';ctx.fillText(b.label.toUpperCase(),18,25);
   ctx.fillStyle='#a3b7be';ctx.font='11px system-ui';ctx.fillText('PROCEDURAL PREVIEW · NOT OBSERVATIONAL DATA',18,H-18);
+  if(overlayInput){
+    const p=F.composeMapOverlays(overlayInput,{latitude_deg:lat,longitude_deg:lon});
+    ctx.save();ctx.strokeStyle='#ffe09a';ctx.fillStyle='#ffe09a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
+    for(const layer of p.layers){
+      for(const [a,b] of layer.segments){ctx.beginPath();ctx.moveTo(midX+a.x*R,midY-a.y*R);ctx.lineTo(midX+b.x*R,midY-b.y*R);ctx.stroke();}
+      for(const a of layer.points){ctx.beginPath();ctx.arc(midX+a.x*R,midY-a.y*R,3,0,2*Math.PI);ctx.fill();}
+    }
+    ctx.setLineDash([]);ctx.font='10px system-ui';ctx.fillText('USER-SUPPLIED ANGULAR OVERLAY · UNVERIFIED',18,42);ctx.restore();
+  }
   // No Earth texture is reused for another body. Original Earth source raster remains in the main globe only.
 }
 function stageVisibility(){if(!stage)return;const active=$('earthMenuSelect').value==='Planetary facets'&&!$('earthDrawer').hidden;stage.hidden=!(bodyId!=='earth'&&active);
@@ -49,7 +58,7 @@ function stageVisibility(){if(!stage)return;const active=$('earthMenuSelect').va
     if(!blocked&&e.dataset.cgxPlanetDisabled==='1'){e.disabled=false;delete e.dataset.cgxPlanetDisabled;}
   }
 }
-function renderGlobe(){renderOn(cv);stageVisibility();if(!stage.hidden)renderOn(stageCv);if($('cgxPlanetStageTitle'))$('cgxPlanetStageTitle').textContent=F.body(bodyId).label.toUpperCase();}
+function renderGlobe(){renderOn(cv);stageVisibility();if(stage&&!stage.hidden&&stageCv)renderOn(stageCv);if($('cgxPlanetStageTitle'))$('cgxPlanetStageTitle').textContent=F.body(bodyId).label.toUpperCase();}
 function render(){
  const b=F.body(bodyId),l=F.capability(bodyId,lsel.value),w=F.bodyWorkset(bodyId);
  renderGlobe();
@@ -57,16 +66,31 @@ function render(){
  write(coord,b.label+' · NAIF '+b.naif_id+' · '+b.frame+' · '+b.kind+' · reference axes '+b.axes_km.map(x=>x.toLocaleString()).join(' / ')+' km · camera '+lat.toFixed(0)+'° / '+lon.toFixed(0)+'°');
  catalogue.replaceChildren();for(const c of w.layers){let row=document.createElement('div');row.className='cgxPlanetCapability';let title=document.createElement('strong');title.textContent=c.layer;let state=document.createElement('span');state.textContent=c.state;row.append(title,state);catalogue.append(row)}
 }
-bsel.addEventListener('change',()=>{bodyId=bsel.value;if(!F.bodyIds.includes(bodyId))return;try{localStorage.setItem('cgx.planetary.selected_body',bodyId)}catch{};render()});
+bsel.addEventListener('change',()=>{overlayInput=null;write(sourceout,'Overlay cleared on body change');sourceout.dataset.state='HOLD';bodyId=bsel.value;if(!F.bodyIds.includes(bodyId))return;try{localStorage.setItem('cgx.planetary.selected_body',bodyId)}catch{};render()});
 lsel.addEventListener('change',render);
 cv.addEventListener('pointerdown',e=>{pan={x:e.clientX,y:e.clientY,lon,lat};try{cv.setPointerCapture(e.pointerId)}catch{}});
 cv.addEventListener('pointermove',e=>{if(!pan)return;lon=F.wrapLongitude(pan.lon+(e.clientX-pan.x)*.46);lat=Math.min(85,Math.max(-85,pan.lat-(e.clientY-pan.y)*.43));renderGlobe();write(coord,F.body(bodyId).label+' · '+F.body(bodyId).frame+' · camera '+lat.toFixed(0)+'° / '+lon.toFixed(0)+'°')});
 cv.addEventListener('pointerup',()=>{pan=null;render()});cv.addEventListener('pointercancel',()=>{pan=null});
 $('cgxPlanetReset').addEventListener('click',()=>{lon=16;lat=-10;render()});
-$('cgxPlanetCheck').addEventListener('click',()=>{try{const val=JSON.parse(inpt.value);const p=F.validateFieldEnvelope(val);write(sourceout,JSON.stringify(p,null,2));sourceout.dataset.state='REFERENCED_ONLY'}catch(e){write(sourceout,'HOLD / REJECTED: '+e.message);sourceout.dataset.state='HOLD'}});
+inpt.addEventListener('input',()=>{if(overlayInput){overlayInput=null;write(sourceout,'Overlay cleared; recheck edited source');sourceout.dataset.state='HOLD';renderGlobe();}});
+$('cgxPlanetCheck').addEventListener('click',()=>{
+  overlayInput=null;
+  try{
+    if(inpt.value.length>131072)throw Error('OVERLAY_BUDGET');
+    const val=JSON.parse(inpt.value);
+    if(val?.body_id!==bodyId)throw Error('OVERLAY_BODY_OR_FRAME_MISMATCH');
+    if(val.schema==='cgx/planetary-overlay-workset/1'){
+      const p=F.composeMapOverlays(val,{latitude_deg:lat,longitude_deg:lon});
+      overlayInput=val;
+      write(sourceout,JSON.stringify({schema:p.schema,body_id:p.body_id,view_epoch_utc:p.view_epoch_utc,review_only:true,layers:p.layers.map(l=>({id:l.id,kind:l.kind,time_state:l.time_state,actual_field_loaded:l.actual_field_loaded,source_rights_approved:l.source_rights_approved}))},null,2));
+    }else write(sourceout,JSON.stringify(F.validateFieldEnvelope(val),null,2));
+    sourceout.dataset.state='REFERENCED_ONLY';
+  }catch(e){overlayInput=null;write(sourceout,'HOLD / REJECTED: '+e.message);sourceout.dataset.state='HOLD'}
+  renderGlobe();
+});
 $('cgxPlanetExport').addEventListener('click',()=>{
   const payload={facet:F.inspectFacet(),plan:F.bodyWorkset(bodyId),camera:{latitude_deg:lat,longitude_deg:lon},export_kind:'LOCAL_REVIEW_WORKSET',timestamp_kind:'UNSET_NO_SOURCE_EPOCH',
-    native_registered:false,weather_loaded:false};
+    native_registered:false,weather_loaded:false,overlay_review_present:overlayInput!==null,overlay_source_exported:false};
   let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download='CGX.planetary.workset.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),250);
 });
 document.addEventListener('click',()=>queueMicrotask(stageVisibility));

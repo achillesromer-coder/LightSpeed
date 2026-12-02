@@ -131,6 +131,82 @@
       source_hash_present:true,owner_review_required:true,raw_bytes_verified:false,actual_field_loaded:false,source_rights_approved:false,
       data_not_interpreted_as_truth:true});
   }
+
+  // Shared, source-referenced overlay projection. This is not a field decoder,
+  // ephemeris transform, geodesic solver, rights decision, or native admission.
+  function projectOverlayPoint(id,point,camera){
+    if(!point||!camera)fail('OVERLAY_POINT_AND_CAMERA_REQUIRED');
+    const p=location(id,point.latitude_deg,point.longitude_deg);
+    const v=location(id,camera.latitude_deg,camera.longitude_deg);
+    const t=p.latitude_deg*DEG,l=p.longitude_deg*DEG,phi=v.latitude_deg*DEG,theta=v.longitude_deg*DEG;
+    const X=Math.cos(t)*Math.sin(l),Y=Math.sin(t),Z=Math.cos(t)*Math.cos(l);
+    // Inverse of the existing planetary canvas camera transform.
+    const y=Y*Math.cos(phi)+Z*Math.sin(phi),z1=-Y*Math.sin(phi)+Z*Math.cos(phi);
+    const x=X*Math.cos(theta)-z1*Math.sin(theta),depth=X*Math.sin(theta)+z1*Math.cos(theta);
+    return Object.freeze({x,y,visible:depth>=0,depth});
+  }
+  function composeMapOverlays(workset,camera){
+    if(!workset||typeof workset!=='object'||workset.schema!=='cgx/planetary-overlay-workset/1')fail('OVERLAY_WORKSET_REQUIRED');
+    if(JSON.stringify(workset).length>131072)fail('OVERLAY_BUDGET');
+    const b=body(workset.body_id);
+    if(workset.frame!==b.frame||workset.coordinate_type!=='planetocentric/east-positive')fail('OVERLAY_FRAME_OR_COORDINATE_MISMATCH');
+    if(!validUtcEpoch(workset.view_epoch_utc))fail('INVALID_OVERLAY_VIEW_EPOCH');
+    location(b.id,camera?.latitude_deg,camera?.longitude_deg);
+    if(!Array.isArray(workset.entries)||!workset.entries.length||workset.entries.length>32)fail('OVERLAY_ENTRY_BUDGET');
+    const view=Date.parse(workset.view_epoch_utc),seen=new Set();
+    let pointCount=0;
+    const layers=Array.from(workset.entries,entry=>{
+      if(!entry||typeof entry.id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/.test(entry.id)||seen.has(entry.id))fail('INVALID_OR_DUPLICATE_OVERLAY_ID');
+      seen.add(entry.id);
+      const e=entry.envelope;
+      if(!e||e.body_id!==b.id||e.frame!==b.frame||e.coordinate_type!==workset.coordinate_type)fail('OVERLAY_BODY_OR_FRAME_MISMATCH');
+      if(!validUtcEpoch(e.epoch_utc))fail('INVALID_EPOCH');
+      if(typeof e.source_id!=='string'||!e.source_id.trim()||e.source_id.length>256||typeof e.source_sha256!=='string'||!/^[a-f0-9]{64}$/.test(e.source_sha256))fail('EXACT_SOURCE_HASH_REQUIRED');
+      if(typeof e.license_ref!=='string'||!e.license_ref.trim()||e.license_ref.length>300)fail('RIGHTS_REFERENCE_REQUIRED');
+      const cap=capability(b.id,e.layer);
+      if(cap.state==='NOT_APPLICABLE'||cap.state==='HOLD_NO_EVIDENCE')fail('OVERLAY_LAYER_NOT_APPLICABLE_OR_UNQUALIFIED');
+      const epoch=Date.parse(e.epoch_utc);
+      let from=epoch,to=epoch;
+      if(Object.hasOwn(e,'valid_from_utc')||Object.hasOwn(e,'valid_to_utc')){
+        if(!validUtcEpoch(e.valid_from_utc)||!validUtcEpoch(e.valid_to_utc))fail('OVERLAY_VALIDITY_REQUIRED');
+        from=Date.parse(e.valid_from_utc);to=Date.parse(e.valid_to_utc);
+        if(from>epoch||to<epoch||from>to)fail('INVALID_OVERLAY_VALIDITY');
+      }
+      const time_state=view<from?'NOT_YET_VALID':view>to?'OUTSIDE_VALIDITY':'WITHIN_DECLARED_VALIDITY';
+      const segments=[],points=[];
+      if(entry.kind==='field'){
+        validateFieldEnvelope(e);
+        if(Object.hasOwn(entry,'geometry'))fail('FIELD_GEOMETRY_REQUIRES_QUALIFIED_DECODER');
+      }else if(entry.kind==='geometry'){
+        // Geometry review accepts only 2D angular samples. It cannot imply
+        // altitude, physical surface distance, an orbit or a measured field.
+        if(!Array.isArray(entry.geometry)||entry.geometry.length>256||entry.geometry.length===0)fail('OVERLAY_GEOMETRY_REQUIRED');
+        for(const shape of entry.geometry){
+          if(!shape||!['point','polyline'].includes(shape.type)||!Array.isArray(shape.coordinates)||shape.coordinates.length<(shape.type==='point'?1:2)||(shape.type==='point'&&shape.coordinates.length!==1))fail('INVALID_OVERLAY_GEOMETRY');
+          pointCount+=shape.coordinates.length;if(pointCount>2048)fail('OVERLAY_POINT_BUDGET');
+          const projected=Array.from(shape.coordinates,p=>{
+            if(!Array.isArray(p)||p.length!==2)fail('ANGULAR_PAIR_REQUIRED');
+            return projectOverlayPoint(b.id,{latitude_deg:p[0],longitude_deg:p[1]},camera);
+          });
+          if(time_state!=='WITHIN_DECLARED_VALIDITY')continue;
+          if(shape.type==='point'){if(projected[0].visible)points.push(projected[0]);}
+          else for(let i=1;i<projected.length;i++){
+            // Conservative limb handling: omit any segment with a hidden endpoint.
+            // No guessed horizon interpolation or far-side connection.
+            if(projected[i-1].visible&&projected[i].visible)segments.push(Object.freeze([projected[i-1],projected[i]]));
+          }
+        }
+      }else fail('UNKNOWN_OVERLAY_KIND');
+      return Object.freeze({id:entry.id,kind:entry.kind,layer:e.layer,source_id:e.source_id,source_sha256:e.source_sha256,
+        license_ref:e.license_ref,epoch_utc:e.epoch_utc,time_state,capability_state:cap.state,
+        points:Object.freeze(points),segments:Object.freeze(segments),
+        raw_bytes_verified:false,source_rights_approved:false,actual_field_loaded:false,scientific_validation:false});
+    });
+    return Object.freeze({schema:'cgx/planetary-overlay-projection/1',body_id:b.id,frame:b.frame,view_epoch_utc:workset.view_epoch_utc,
+      coordinate_type:workset.coordinate_type,projection:'EXISTING_REFERENCE_ORTHOGRAPHIC_CAMERA',layers:Object.freeze(layers),
+      total_angular_samples:pointCount,native_registered:false,scientific_validation:false,review_only:true});
+  }
+
   function samplePalette(id,lat,lon){
     body(id);finite(lat);finite(lon);
     // Procedural visualization ONLY; RGB values are synthetic, NOT instrument observations.
@@ -186,5 +262,5 @@
   }
   return Object.freeze({bodies,bodyIds,layer_specs,body,location,wrapLongitude,radiusAt,bodyFixedXYZ,
     angularSeparation,greatCircleKm,normalisePressurePa,capability,bodyWorkset,validateFieldEnvelope,
-    samplePalette,createBodyAdapter,inspectFacet});
+    samplePalette,createBodyAdapter,inspectFacet,projectOverlayPoint,composeMapOverlays});
 });

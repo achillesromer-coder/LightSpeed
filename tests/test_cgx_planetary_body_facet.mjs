@@ -71,4 +71,36 @@ eq(immutableTitan.descriptor.axes_km,[2575,2575,2575]);ok(Object.isFrozen(immuta
 throws(()=>P.createBodyAdapter({...desc,axes_km:Array(3)}),'BODY_RADII_REQUIRED');
 eq(P.validateFieldEnvelope(sat).actual_field_loaded,false);
 
+
+/* Shared angular overlay composition across existing facet types. */
+const cam={latitude_deg:0,longitude_deg:0};
+const view={schema:'cgx/planetary-overlay-workset/1',body_id:'earth',frame:'IAU_EARTH',coordinate_type:'planetocentric/east-positive',view_epoch_utc:earth.epoch_utc};
+const geo={id:'habitat',kind:'geometry',envelope:{...earth,layer:'ecology'},geometry:[{type:'point',coordinates:[[0,0]]},{type:'polyline',coordinates:[[0,-20],[0,20],[0,180]]}]};
+const field={id:'weather',kind:'field',envelope:earth};
+const overlay=P.composeMapOverlays({...view,entries:[geo,field]},cam);
+eq(overlay.layers.length,2);eq(overlay.total_angular_samples,4);eq(overlay.layers[0].points.length,1);eq(overlay.layers[0].segments.length,1);
+near(overlay.layers[0].points[0].x,0);near(overlay.layers[0].points[0].y,0);
+eq(overlay.layers[1].actual_field_loaded,false);eq(overlay.layers[0].source_rights_approved,false);eq(overlay.native_registered,false);
+ok(Object.isFrozen(overlay.layers));ok(Object.isFrozen(overlay.layers[0].segments[0]));
+const backside=P.projectOverlayPoint('earth',{latitude_deg:0,longitude_deg:180},cam);eq(backside.visible,false);
+const yaw=P.projectOverlayPoint('earth',{latitude_deg:0,longitude_deg:90},{latitude_deg:0,longitude_deg:90});near(yaw.x,0);near(yaw.depth,1);
+const pitch=P.projectOverlayPoint('earth',{latitude_deg:-30,longitude_deg:0},{latitude_deg:30,longitude_deg:0});near(pitch.y,0);near(pitch.depth,1);
+const stale=P.composeMapOverlays({...view,view_epoch_utc:'2026-11-02T08:00:00Z',entries:[geo]},cam);
+eq(stale.layers[0].time_state,'OUTSIDE_VALIDITY');eq(stale.layers[0].points.length,0);eq(stale.layers[0].segments.length,0);
+const timed={...geo,envelope:{...geo.envelope,valid_from_utc:'2026-11-01T00:00:00Z',valid_to_utc:'2026-11-02T00:00:00Z'}};
+eq(P.composeMapOverlays({...view,view_epoch_utc:'2026-11-01T12:00:00Z',entries:[timed]},cam).layers[0].points.length,1);
+eq(P.composeMapOverlays({...view,view_epoch_utc:'2026-10-31T23:59:59Z',entries:[timed]},cam).layers[0].time_state,'NOT_YET_VALID');
+throws(()=>P.composeMapOverlays({...view,entries:[geo,geo]},cam),'DUPLICATE_OVERLAY_ID');
+throws(()=>P.composeMapOverlays({...view,entries:[{...geo,envelope:{...geo.envelope,body_id:'mars'}}]},cam),'OVERLAY_BODY_OR_FRAME_MISMATCH');
+throws(()=>P.composeMapOverlays({...view,entries:[{...geo,envelope:{...geo.envelope,frame:'J2000'}}]},cam),'OVERLAY_BODY_OR_FRAME_MISMATCH');
+throws(()=>P.composeMapOverlays({...view,entries:[{...geo,envelope:{...geo.envelope,source_sha256:'bad'}}]},cam),'EXACT_SOURCE_HASH_REQUIRED');
+throws(()=>P.composeMapOverlays({...view,entries:[{...geo,envelope:{...geo.envelope,valid_from_utc:earth.epoch_utc}}]},cam),'OVERLAY_VALIDITY_REQUIRED');
+throws(()=>P.composeMapOverlays({...view,entries:[{...geo,envelope:{...geo.envelope,valid_from_utc:'2026-11-02T00:00:00Z',valid_to_utc:'2026-11-03T00:00:00Z'}}]},cam),'INVALID_OVERLAY_VALIDITY');
+throws(()=>P.composeMapOverlays({...view,entries:[{...field,geometry:geo.geometry}]},cam),'FIELD_GEOMETRY_REQUIRES_QUALIFIED_DECODER');
+throws(()=>P.composeMapOverlays({...view,entries:[{...geo,geometry:[{type:'point',coordinates:[[0,0,1]]}]}]},cam),'ANGULAR_PAIR_REQUIRED');
+throws(()=>P.composeMapOverlays({...view,entries:[{...geo,geometry:[{type:'polyline',coordinates:Array.from({length:2049},()=>[0,0])}]}]},cam),'OVERLAY_POINT_BUDGET');
+throws(()=>P.composeMapOverlays({...view,entries:[{...geo,geometry:[{type:'point',coordinates:[[91,0]]}]}]},cam),'INVALID_PLANETOCENTRIC_COORDINATES');
+throws(()=>P.composeMapOverlays({...view,body_id:'saturn',frame:'IAU_SATURN',entries:[{...geo,envelope:{...sat,layer:'terrain'}}]},cam),'OVERLAY_LAYER_NOT_APPLICABLE_OR_UNQUALIFIED');
+throws(()=>P.composeMapOverlays({...view,body_id:'mars',frame:'IAU_MARS',entries:[{...geo,envelope:{...env,layer:'ecology'}}]},cam),'OVERLAY_LAYER_NOT_APPLICABLE_OR_UNQUALIFIED');
+
 console.log(JSON.stringify({status:'PASS',checks,planetary_bodies:P.bodyIds,scoped_extension:'titan',frame_math:'reference_only',source_envelopes:'reference_only_no_raw_acceptance'}));

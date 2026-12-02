@@ -44,21 +44,34 @@ def check(packet: dict) -> None:
         assert item['native_accepted'] is False and item['release_authorised'] is False
         assert 'content' not in item and 'private_bytes' not in item
     revised = [c for c in packet['components'] if 'source_revision_review' in c]
-    assert len(revised) == 1 and revised[0]['component_id'] == 'CGX-FACET-PLANETARY-BODY'
-    item = revised[0]
-    candidate = item['source_revision_review']
-    assert candidate['schema'] == 'CGX-REVIEW-SOURCE-SUCCESSOR/1'
-    assert candidate['state'] == 'HELD_PENDING_QUEUE_REQUALIFICATION'
-    assert candidate['previous_git_blob_sha1'] == item['source_git_blob_sha1']
-    assert candidate['previous_ref'] == item['source_ref']
-    assert candidate['candidate_git_blob_sha1'] != item['source_git_blob_sha1']
-    assert candidate['candidate_path'] == 'cgx/domain_templates/cgx_planetary_body_facet.js'
-    assert candidate['candidate_test_path'] == 'tests/test_cgx_planetary_body_facet.mjs'
-    for key in ('candidate_git_blob_sha1', 'candidate_test_git_blob_sha1', 'review_parent_commit'):
-        assert re.fullmatch('[0-9a-f]{40}', candidate[key])
-    for key in ('native_accepted', 'release_authorised', 'source_identity_equivalent', 'real_node_ci_verified'):
-        assert candidate[key] is False
-    assert 'source_revision_review_and_repin_before_dispatch' in item['requires']
+    expected_paths = {
+        'CGX-FACET-PLANETARY-BODY': 'cgx/domain_templates/cgx_planetary_body_facet.js',
+        'CGX-FACET-PLANETARY-UOS': 'cgx/domain_templates/cgx_planetary_ui.review.js',
+    }
+    assert len(revised) == 2 and {x['component_id'] for x in revised} == set(expected_paths)
+    for item in revised:
+        candidate = item['source_revision_review']
+        assert candidate['schema'] == 'CGX-REVIEW-SOURCE-SUCCESSOR/1'
+        assert candidate['state'] == 'HELD_PENDING_QUEUE_REQUALIFICATION'
+        assert candidate['previous_git_blob_sha1'] == item['source_git_blob_sha1']
+        assert candidate['previous_ref'] == item['source_ref']
+        assert candidate['candidate_git_blob_sha1'] != item['source_git_blob_sha1']
+        assert candidate['candidate_path'] == expected_paths[item['component_id']]
+        assert candidate['candidate_test_path'] == 'tests/test_cgx_planetary_body_facet.mjs'
+        for key in ('candidate_git_blob_sha1', 'candidate_test_git_blob_sha1', 'review_parent_commit'):
+            assert re.fullmatch('[0-9a-f]{40}', candidate[key])
+        for key in ('native_accepted', 'release_authorised', 'source_identity_equivalent', 'real_node_ci_verified'):
+            assert candidate[key] is False
+        assert 'source_revision_review_and_repin_before_dispatch' in item['requires']
+        if item['component_id'] == 'CGX-FACET-PLANETARY-UOS':
+            assert candidate['ui_browser_verified'] is False
+            assert 'browser_overlay_acceptance' in item['requires']
+        else:
+            prior = candidate['prior_candidate']
+            assert prior['review_commit'] == candidate['review_parent_commit']
+            assert re.fullmatch('[0-9a-f]{40}', prior['git_blob_sha1'])
+            assert re.fullmatch('[0-9a-f]{40}', prior['test_git_blob_sha1'])
+            assert prior['git_blob_sha1'] != candidate['candidate_git_blob_sha1']
     assert len(packet['private_exact_artifact_refs'])==3
     for item in packet['private_exact_artifact_refs']:
         assert item['private_local_source']=='OWNER_PRIVATE'
@@ -75,19 +88,25 @@ class QueueAdmissionTests(unittest.TestCase):
     def setUpClass(cls): cls.packet=json.loads(P.read_text('utf-8'))
     def test_valid_review_packet(self):check(self.packet)
     def test_successor_byte_identity(self):
-        c = next(x['source_revision_review'] for x in self.packet['components'] if 'source_revision_review' in x)
-        for path_key, hash_key in (('candidate_path','candidate_git_blob_sha1'), ('candidate_test_path','candidate_test_git_blob_sha1')):
-            data = (ROOT / c[path_key]).read_bytes()
-            # Git checkout may use CRLF; original text blob is LF.
-            data = data.replace(b'\r\n', b'\n')
-            blob = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
-            self.assertEqual(blob, c[hash_key])
+        for item in self.packet['components']:
+            if 'source_revision_review' not in item:
+                continue
+            c = item['source_revision_review']
+            for path_key, hash_key in (('candidate_path','candidate_git_blob_sha1'), ('candidate_test_path','candidate_test_git_blob_sha1')):
+                data = (ROOT / c[path_key]).read_bytes().replace(b'\r\n', b'\n')
+                blob = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
+                self.assertEqual(blob, c[hash_key])
     def test_successor_no_authority_escalation(self):
-        for key in ('native_accepted','release_authorised','source_identity_equivalent','real_node_ci_verified'):
-            p = copy.deepcopy(self.packet)
-            candidate = next(x['source_revision_review'] for x in p['components'] if 'source_revision_review' in x)
-            candidate[key] = True
-            with self.subTest(key=key), self.assertRaises(AssertionError):check(p)
+        for i, item in enumerate(self.packet['components']):
+            if 'source_revision_review' not in item:
+                continue
+            keys = ['native_accepted','release_authorised','source_identity_equivalent','real_node_ci_verified']
+            if 'ui_browser_verified' in item['source_revision_review']:
+                keys.append('ui_browser_verified')
+            for key in keys:
+                p = copy.deepcopy(self.packet)
+                p['components'][i]['source_revision_review'][key] = True
+                with self.subTest(component=i,key=key), self.assertRaises(AssertionError):check(p)
     def test_queue_but_not_host(self): self.assertNotEqual(self.packet['queue_submission_scope'],'DIRECT_NATIVE_ADMISSION')
     def test_exact_source_refs(self):
         self.assertEqual(len({c['source_ref'] for c in self.packet['components']}),7)

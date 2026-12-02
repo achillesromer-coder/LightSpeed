@@ -54,17 +54,23 @@
         "state": "HELD_PENDING_QUEUE_REQUALIFICATION",
         "previous_git_blob_sha1": "a3a5ac7ff01d481987f03ea1f0dd552e51465321",
         "previous_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_planetary_body_facet.js",
-        "review_parent_commit": "cfc3550e2ae5e76253bbd3e5897d60d4617d27a2",
+        "review_parent_commit": "7f369a62e5bd3be89c4ccfd9d127b651ef59af0f",
         "candidate_path": "cgx/domain_templates/cgx_planetary_body_facet.js",
-        "candidate_git_blob_sha1": "22de0a472163419269b6a6227b0e888602fc0d33",
+        "candidate_git_blob_sha1": "f5dca3e2fe5119ad0239cdb98dc79c54a37bfc91",
         "candidate_test_path": "tests/test_cgx_planetary_body_facet.mjs",
-        "candidate_test_git_blob_sha1": "9f55462996691d960b5e3fc7eeac2225bbe3becf",
-        "isolated_v8_regression_checks": 2155,
-        "new_checks": 25,
+        "candidate_test_git_blob_sha1": "1ad473780827a08fcc967a584ca7259e7a168d65",
+        "isolated_v8_regression_checks": 2188,
+        "new_checks": 33,
         "real_node_ci_verified": false,
         "source_identity_equivalent": false,
         "native_accepted": false,
-        "release_authorised": false
+        "release_authorised": false,
+        "prior_candidate": {
+          "review_commit": "7f369a62e5bd3be89c4ccfd9d127b651ef59af0f",
+          "git_blob_sha1": "22de0a472163419269b6a6227b0e888602fc0d33",
+          "test_git_blob_sha1": "9f55462996691d960b5e3fc7eeac2225bbe3becf",
+          "isolated_v8_regression_checks": 2155
+        }
       }
     },
     {
@@ -80,10 +86,30 @@
         "verified_native_source_readback",
         "current_owner_scoped_lease",
         "independent_assurance",
-        "native_dbr_readback"
+        "native_dbr_readback",
+        "source_revision_review_and_repin_before_dispatch",
+        "browser_overlay_acceptance"
       ],
       "native_accepted": false,
-      "release_authorised": false
+      "release_authorised": false,
+      "source_revision_review": {
+        "schema": "CGX-REVIEW-SOURCE-SUCCESSOR/1",
+        "state": "HELD_PENDING_QUEUE_REQUALIFICATION",
+        "previous_git_blob_sha1": "0699e730be0f78b63665c95ab97a1a57eea3bd30",
+        "previous_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_planetary_ui.review.js",
+        "review_parent_commit": "7f369a62e5bd3be89c4ccfd9d127b651ef59af0f",
+        "candidate_path": "cgx/domain_templates/cgx_planetary_ui.review.js",
+        "candidate_git_blob_sha1": "0e30da6662934a8c4a6147244afafbdbb8609192",
+        "candidate_test_path": "tests/test_cgx_planetary_body_facet.mjs",
+        "candidate_test_git_blob_sha1": "1ad473780827a08fcc967a584ca7259e7a168d65",
+        "isolated_v8_regression_checks": 2188,
+        "ui_syntax_verified": true,
+        "ui_browser_verified": false,
+        "real_node_ci_verified": false,
+        "source_identity_equivalent": false,
+        "native_accepted": false,
+        "release_authorised": false
+      }
     },
     {
       "component_id": "CGX-FACET-COMPONENT-CLOSURE",

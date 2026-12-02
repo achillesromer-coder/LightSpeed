@@ -246,5 +246,29 @@
     "model_fine_tuned": false,
     "live_public_release": false
   },
-  "publication_scope": "PUBLIC_SOURCE_ONLY_REVIEW; NO_PRIVATE_SOURCE_FILES"
+  "publication_scope": "PUBLIC_SOURCE_ONLY_REVIEW; NO_PRIVATE_SOURCE_FILES",
+  "overlay_composition": {
+    "schema": "cgx/planetary-overlay-workset/1",
+    "existing_kernel": "cgx/domain_templates/cgx_planetary_body_facet.js",
+    "existing_ui": "cgx/domain_templates/cgx_planetary_ui.review.js",
+    "existing_crosswalk": "cgx/domain_templates/cgx_component_closeout_crosswalk.review.json",
+    "method": "shared angular point/polyline projection and field-reference composition; explicit view time; same body/frame only; no inferred frame transform",
+    "reuse": [
+      "Earth/Eco weather and atmosphere",
+      "terrain/bathymetry",
+      "habitat and site angular geometry",
+      "trajectory ground-track angular samples only"
+    ],
+    "separate_source_models": [
+      "space weather indices (non-spatial until a qualified spatial model exists)",
+      "magnetic field and solar irradiance",
+      "ephemeris and orbital solver",
+      "ocean currents and scientific field data"
+    ],
+    "field_decoder_present": false,
+    "source_bytes_verified": false,
+    "scientific_validation": false,
+    "native_registered": false,
+    "ui_browser_acceptance_pending": true
+  }
 }
