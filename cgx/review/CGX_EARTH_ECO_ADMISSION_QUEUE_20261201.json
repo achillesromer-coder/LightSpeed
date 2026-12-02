@@ -1,0 +1,261 @@
+{
+  "schema": "CGX-EXISTING-QUEUE-ADMISSION-PACKET/1",
+  "record_date": "2026-12-01",
+  "queue_submission_scope": "REVIEW_BRANCH_TO_EXISTING_CANONICAL_QUEUE_BRANCH",
+  "request_state": "PREPARED_FOR_REVIEW_QUEUE_SUBMISSION",
+  "owner_intent": {
+    "source": "2026-12-01 founder conversation",
+    "intent": "ADMISSION_ALLOWED_VIA_EXISTING_QUEUE_ONLY",
+    "form": "CHAT_RECORDED_CONDITIONAL_PERMISSION_NOT_NATIVE_SIGNED_LEASE",
+    "direct_push_to_main": false,
+    "direct_host_mutation": false,
+    "auto_mint": false,
+    "public_release": false
+  },
+  "parents": {
+    "source_repo": "achillesromer-coder/LightSpeed",
+    "source_review_commit": "d9ca91dc0db7643d3b1238e2abbea6e7a5602dab",
+    "admission_queue_branch": "ops/canonical-queue-index-20261115",
+    "observed_admission_queue_head": "5f5d048d0584de4f5fc11f0f9f0888a9981b3fa8",
+    "queue_registry": "cgx/domain_templates/queue_registry.json",
+    "owner_intent_contract": "cgx/review/cgx_native_admission_owner_intent_20261123.json",
+    "review_issue": 40,
+    "read_only_operation": "extensions.plan",
+    "gated_native_job_route": "ops.queue"
+  },
+  "queue_registry_classification": {
+    "intake": "source-qualified submission request",
+    "review": "independent specialist review",
+    "blocked": "unmet native/rights/lease gates",
+    "work": "only after authorised dispatch",
+    "output": "receipted projections only"
+  },
+  "components": [
+    {
+      "component_id": "CGX-FACET-PLANETARY-BODY",
+      "semantic_owner": "Earth.cgx",
+      "source_kind": "PUBLIC_SOURCE_ONLY",
+      "source_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_planetary_body_facet.js",
+      "source_git_blob_sha1": "a3a5ac7ff01d481987f03ea1f0dd552e51465321",
+      "queue": "intake",
+      "stage": "REQUESTED_FOR_QUALIFIED_ADMISSION_NOT_ADMITTED",
+      "source_proof": "2130 planetary math checks",
+      "requires": [
+        "verified_native_source_readback",
+        "current_owner_scoped_lease",
+        "independent_assurance",
+        "native_dbr_readback",
+        "source_revision_review_and_repin_before_dispatch"
+      ],
+      "native_accepted": false,
+      "release_authorised": false,
+      "source_revision_review": {
+        "schema": "CGX-REVIEW-SOURCE-SUCCESSOR/1",
+        "state": "HELD_PENDING_QUEUE_REQUALIFICATION",
+        "previous_git_blob_sha1": "a3a5ac7ff01d481987f03ea1f0dd552e51465321",
+        "previous_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_planetary_body_facet.js",
+        "review_parent_commit": "a42c6f4aca4395920d30b9a75fd1af29580c4432",
+        "candidate_path": "cgx/domain_templates/cgx_planetary_body_facet.js",
+        "candidate_git_blob_sha1": "2912adefeef4c0e53c47e87d1662f2f7008562d7",
+        "candidate_test_path": "tests/test_cgx_planetary_body_facet.mjs",
+        "candidate_test_git_blob_sha1": "a9488fbef57d68646eef293ae2a425912e0644d0",
+        "isolated_v8_regression_checks": 2218,
+        "new_checks": 30,
+        "real_node_ci_verified": false,
+        "source_identity_equivalent": false,
+        "native_accepted": false,
+        "release_authorised": false,
+        "prior_candidate": {
+          "review_commit": "a42c6f4aca4395920d30b9a75fd1af29580c4432",
+          "git_blob_sha1": "f5dca3e2fe5119ad0239cdb98dc79c54a37bfc91",
+          "test_git_blob_sha1": "1ad473780827a08fcc967a584ca7259e7a168d65",
+          "isolated_v8_regression_checks": 2188
+        }
+      }
+    },
+    {
+      "component_id": "CGX-FACET-PLANETARY-UOS",
+      "semantic_owner": "UniSpace",
+      "source_kind": "PUBLIC_SOURCE_ONLY",
+      "source_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_planetary_ui.review.js",
+      "source_git_blob_sha1": "0699e730be0f78b63665c95ab97a1a57eea3bd30",
+      "queue": "intake",
+      "stage": "REQUESTED_FOR_QUALIFIED_ADMISSION_NOT_ADMITTED",
+      "source_proof": "108 planetary UI checks",
+      "requires": [
+        "verified_native_source_readback",
+        "current_owner_scoped_lease",
+        "independent_assurance",
+        "native_dbr_readback",
+        "source_revision_review_and_repin_before_dispatch",
+        "browser_overlay_acceptance"
+      ],
+      "native_accepted": false,
+      "release_authorised": false,
+      "source_revision_review": {
+        "schema": "CGX-REVIEW-SOURCE-SUCCESSOR/1",
+        "state": "HELD_PENDING_QUEUE_REQUALIFICATION",
+        "previous_git_blob_sha1": "0699e730be0f78b63665c95ab97a1a57eea3bd30",
+        "previous_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_planetary_ui.review.js",
+        "review_parent_commit": "7f369a62e5bd3be89c4ccfd9d127b651ef59af0f",
+        "candidate_path": "cgx/domain_templates/cgx_planetary_ui.review.js",
+        "candidate_git_blob_sha1": "0e30da6662934a8c4a6147244afafbdbb8609192",
+        "candidate_test_path": "tests/test_cgx_planetary_body_facet.mjs",
+        "candidate_test_git_blob_sha1": "a9488fbef57d68646eef293ae2a425912e0644d0",
+        "isolated_v8_regression_checks": 2218,
+        "ui_syntax_verified": true,
+        "ui_browser_verified": false,
+        "real_node_ci_verified": false,
+        "source_identity_equivalent": false,
+        "native_accepted": false,
+        "release_authorised": false
+      }
+    },
+    {
+      "component_id": "CGX-FACET-COMPONENT-CLOSURE",
+      "semantic_owner": "Cognigrex.cgx",
+      "source_kind": "PUBLIC_SOURCE_ONLY",
+      "source_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_component_closeout_facet.js",
+      "source_git_blob_sha1": "664f8f66bfe9febf9d7b55e924517de616645424",
+      "queue": "intake",
+      "stage": "REQUESTED_FOR_QUALIFIED_ADMISSION_NOT_ADMITTED",
+      "source_proof": "1146 closeout checks",
+      "requires": [
+        "verified_native_source_readback",
+        "current_owner_scoped_lease",
+        "independent_assurance",
+        "native_dbr_readback"
+      ],
+      "native_accepted": false,
+      "release_authorised": false
+    },
+    {
+      "component_id": "CGX-FACET-MPS-CROSSWALK",
+      "semantic_owner": "Cognigrex.cgx",
+      "source_kind": "PUBLIC_SOURCE_ONLY",
+      "source_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_component_closeout_crosswalk.review.json",
+      "source_git_blob_sha1": "2a5c0c04ccc2ea9f621360f760bf874e40b554bd",
+      "queue": "intake",
+      "stage": "REQUESTED_FOR_QUALIFIED_ADMISSION_NOT_ADMITTED",
+      "source_proof": "24 mapped facets, not native MPS",
+      "requires": [
+        "native_mps_id_and_schema",
+        "owner_subsystem_review",
+        "native_dbr_readback"
+      ],
+      "native_accepted": false,
+      "release_authorised": false
+    },
+    {
+      "component_id": "CGX-FACET-SOURCE-BATCH",
+      "semantic_owner": "Cognigrex.cgx",
+      "source_kind": "PUBLIC_SOURCE_ONLY",
+      "source_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_batch_core.mjs",
+      "source_git_blob_sha1": "5bf1bf62fa33e21ea8da70143e5484e9c5f68c88",
+      "queue": "intake",
+      "stage": "REQUESTED_FOR_QUALIFIED_ADMISSION_NOT_ADMITTED",
+      "source_proof": "136 planner checks",
+      "requires": [
+        "verified_native_source_readback",
+        "current_owner_scoped_lease",
+        "independent_assurance",
+        "native_dbr_readback"
+      ],
+      "native_accepted": false,
+      "release_authorised": false
+    },
+    {
+      "component_id": "CGX-FACET-ECO-PORTABLE",
+      "semantic_owner": "Eco.cgx",
+      "source_kind": "PUBLIC_SOURCE_ONLY",
+      "source_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:docs/engineering/CGX_COMPONENT_CLOSEOUT_RECEIPT.json",
+      "source_git_blob_sha1": "0c61d17215a78bb17a3ea0cdfd31e6373cef5a29",
+      "queue": "review",
+      "stage": "REQUESTED_FOR_QUALIFIED_ADMISSION_NOT_ADMITTED",
+      "source_proof": "70 inherited Eco browser checks; owner-private original",
+      "requires": [
+        "source_access_and_rights",
+        "eco_scientific_calibration",
+        "qualified_native_abi",
+        "resident_athene_readback",
+        "native_dbr_readback"
+      ],
+      "native_accepted": false,
+      "release_authorised": false
+    },
+    {
+      "component_id": "CGX-FACET-EARTH-PORTABLE",
+      "semantic_owner": "Earth.cgx",
+      "source_kind": "PUBLIC_SOURCE_ONLY",
+      "source_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:docs/engineering/CGX_PLANETARY_FACET_HANDOFF.md",
+      "source_git_blob_sha1": "34ca9385cb7c38427868a66bcad17c08fb8c1bd4",
+      "queue": "review",
+      "stage": "REQUESTED_FOR_QUALIFIED_ADMISSION_NOT_ADMITTED",
+      "source_proof": "94 inherited Earth browser checks; owner-private original",
+      "requires": [
+        "source_access_and_rights",
+        "body_frame_and_data_provenance",
+        "qualified_native_abi",
+        "native_dbr_readback"
+      ],
+      "native_accepted": false,
+      "release_authorised": false
+    }
+  ],
+  "private_exact_artifact_refs": [
+    {
+      "id": "earth_portable",
+      "private_local_source": "OWNER_PRIVATE",
+      "sha256": "dfe698db83e7ed8e8aca85b40c6292751e4bf12441f62b922ee96715206c6545",
+      "bytes": 3508302,
+      "source_bytes_committed": false
+    },
+    {
+      "id": "eco_portable",
+      "private_local_source": "OWNER_PRIVATE",
+      "sha256": "85f241dfa013da7cc492a5eb9920d737d9a4669ed7e4f48a37177e83289b6f34",
+      "bytes": 5059562,
+      "source_bytes_committed": false
+    },
+    {
+      "id": "owner_handoff",
+      "private_local_source": "OWNER_PRIVATE",
+      "sha256": "0d88be504bc7b926b1c0d8a486914a4c881208b9fb6dc7004ab7ce307214c226",
+      "bytes": 29011769,
+      "source_bytes_committed": false
+    }
+  ],
+  "evidence": {
+    "prior_review_receipt": "docs/engineering/CGX_COMPONENT_CLOSEOUT_RECEIPT.json",
+    "prior_review_checks": 3707,
+    "test_run_this_packet": "not yet",
+    "native_host_executed": false,
+    "body_weather_empirically_qualified": false,
+    "signed_dbr_seen": false,
+    "independent_peer_review_seen": false
+  },
+  "required_gate_sequence": [
+    "T0_SOURCE_INTEGRITY_AND_QUEUE_DEDUP",
+    "T1_ISOLATED_NATIVE_ABI_REGRESSION",
+    "T2_SCOPED_OWNER_RIGHTS_LEASE_ACL",
+    "T3_INDEPENDENT_ACHILLES_PEER_REVIEW",
+    "T4_HOST_QUEUE_DISPATCH_AND_READBACK",
+    "T5_NATIVE_DBR_COLD_RECONCILIATION",
+    "T6_OFFCHAIN_MINT_DRY_RUN",
+    "T7_SEPARATE_RELEASE_OR_ONCHAIN_AUTHORITY"
+  ],
+  "invariants": [
+    "NO_NEW_ROOT_OR_SCHEDULER",
+    "NO_SOURCE_BYTES_IN_PUBLIC_QUEUE",
+    "NO_DIRECT_MAIN_OR_HOST_PUSH",
+    "NO_SELF_SIGNING_OR_SELF_ADMISSION",
+    "NO_ONCHAIN_MINT_FROM_QUEUE_ENTRY",
+    "NO_AUTOMATION_REENABLE",
+    "NO_ARBITRARY_HOST_SHELL_JOB",
+    "NO_UNVERIFIED_PHYSICAL_CLAIMS",
+    "T173_SLOT_174_RESERVED"
+  ],
+  "gate_decision": "QUEUE_INTAKE_PERMITTED_NONSIGNED_NATIVE_ADMISSION_HELD_UNTIL_RECEIPTED",
+  "native_dispatch_receipt": null,
+  "signed_dbr_receipt": null
+}
