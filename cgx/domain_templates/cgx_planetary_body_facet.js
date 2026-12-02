@@ -84,8 +84,9 @@
     trajectory:Object.freeze({id:'trajectory',owners:['Romer.cgx','EMASSC.cgx'],requires:['ephemeris','frame_transform','epoch','dynamical_model','solver_execution_receipt'],procedure:'NAIF_OR_GMAT_BOUND_EXECUTION',science:'NO_NATIVE_SOLVER_IN_FACET'}),
     atmosphere:Object.freeze({id:'atmosphere',owners:['Earth.cgx','Eco.cgx','EMASSC.cgx'],requires:['body_matched_vertical_profiles','pressure_datum','coordinates','epoch','source_and_units'],procedure:'COLUMN_MODEL_BOUND',science:'NO_SHARED_EARTH_COMPOSITION_ASSUMPTION'})
   });
+  for(const layer of Object.values(layer_specs)){Object.freeze(layer.owners);Object.freeze(layer.requires);}
   function capability(id,name){
-    const b=body(id),layer=layer_specs[name];if(!layer)fail('UNKNOWN_LAYER');
+    const b=body(id);if(typeof name!=='string'||!Object.hasOwn(layer_specs,name))fail('UNKNOWN_LAYER');const layer=layer_specs[name];
     let state='HOLD_SOURCE_OR_RUNTIME',required=[...layer.requires],reason='Verified body-specific source and native execution evidence required';
     if(name==='globe'){state='LOCAL_PROJECTION_ONLY';required=[];reason='Illustrative body-specific reference projection, not survey-grade terrain';}
     if(name==='ecology'&&b.kind!=='solid'){state='NOT_APPLICABLE';required=[];reason='Surface ecology tool not applicable to a gas giant';}
@@ -99,6 +100,12 @@
       layers:Object.freeze([...new Set(layers)].map(x=>capability(id,x))),
       source_validation_required:true,native_registered:false,datum_verified_from_pck:false});
   }
+  function validUtcEpoch(value){
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value))return false;
+    const t=Date.parse(value);if(!Number.isFinite(t))return false;
+    const canonical=value.replace(/(?:\.(\d{1,3}))?Z$/,(_,fraction)=>'.'+(fraction||'').padEnd(3,'0')+'Z');
+    return new Date(t).toISOString()===canonical;
+  }
   function validateFieldEnvelope(envelope){
     if(!envelope||typeof envelope!=='object'||Array.isArray(envelope))fail('FIELD_ENVELOPE_REQUIRED');
     if(JSON.stringify(envelope).length>65536)fail('FIELD_ENVELOPE_TOO_LARGE');
@@ -106,11 +113,13 @@
     if(!['weather','atmosphere','terrain'].includes(envelope.layer))fail('INVALID_FIELD_LAYER');
     if(envelope.frame!==b.frame)fail('BODY_FRAME_MISMATCH');
     if(envelope.coordinate_type!=='planetocentric/east-positive')fail('COORDINATE_CONVENTION_MISMATCH');
-    if(typeof envelope.epoch_utc!=='string'||!/Z$/.test(envelope.epoch_utc)||!Number.isFinite(Date.parse(envelope.epoch_utc)))fail('INVALID_EPOCH');
+    if(!validUtcEpoch(envelope.epoch_utc))fail('INVALID_EPOCH');
     if(typeof envelope.source_id!=='string'||envelope.source_id.length<3||envelope.source_id.length>256)fail('SOURCE_ID_REQUIRED');
     if(typeof envelope.source_sha256!=='string'||!/^[a-f0-9]{64}$/.test(envelope.source_sha256))fail('EXACT_SOURCE_HASH_REQUIRED');
     if(typeof envelope.license_ref!=='string'||!envelope.license_ref.trim()||envelope.license_ref.length>300)fail('RIGHTS_REFERENCE_REQUIRED');
-    if(!Array.isArray(envelope.variables)||!envelope.variables.length||envelope.variables.length>64||envelope.variables.some(v=>typeof v.name!=='string'||typeof v.unit!=='string'||!v.name||!v.unit))fail('VARIABLE_UNITS_REQUIRED');
+    if(!Array.isArray(envelope.variables)||!envelope.variables.length||envelope.variables.length>64||Array.from(envelope.variables).some(v=>!v||typeof v!=='object'||Array.isArray(v)||typeof v.name!=='string'||typeof v.unit!=='string'||!v.name.trim()||!v.unit.trim()||v.name.length>128||v.unit.length>128))fail('VARIABLE_UNITS_REQUIRED');
+    if(new Set(envelope.variables.map(v=>v.name.trim())).size!==envelope.variables.length)fail('DUPLICATE_FIELD_VARIABLE');
+    if(b.kind==='gas_giant'&&(envelope.layer==='terrain'||envelope.terrain_surface===true))fail('NO_SATURN_SOLID_TERRAIN');
     if(b.kind==='gas_giant'){
       if(envelope.vertical_coordinate!=='pressure_pa')fail('PRESSURE_LEVEL_REQUIRED');normalisePressurePa(envelope.level_value);
     }else if(envelope.vertical_coordinate==='altitude_km'){
@@ -118,7 +127,6 @@
     }else if(envelope.vertical_coordinate==='pressure_pa'){
       normalisePressurePa(envelope.level_value);
     }else fail('VERTICAL_COORDINATE_REQUIRED');
-    if(envelope.terrain_surface===true&&b.kind==='gas_giant')fail('NO_SATURN_SOLID_TERRAIN');
     return Object.freeze({state:'REFERENCED_DATA_NOT_ADMITTED',body_id:id,layer:envelope.layer,frame:b.frame,
       source_hash_present:true,owner_review_required:true,raw_bytes_verified:false,actual_field_loaded:false,source_rights_approved:false,
       data_not_interpreted_as_truth:true});
@@ -150,20 +158,22 @@
     if(!Number.isInteger(naif_id)||naif_id<1||naif_id>999999)fail('NAIF_ID_REQUIRED');
     if(typeof frame!=='string'||!/^IAU_[A-Z][A-Z0-9_]{1,35}$/.test(frame))fail('BODY_FRAME_REQUIRED');
     if(!['solid','gas_giant'].includes(kind))fail('BODY_CLASS_REQUIRED');
-    if(!Array.isArray(axes_km)||axes_km.length!==3||axes_km.some(v=>typeof v!=='number'||!Number.isFinite(v)||v<=0||v>10000000))fail('BODY_RADII_REQUIRED');
+    if(!Array.isArray(axes_km)||axes_km.length!==3)fail('BODY_RADII_REQUIRED');
+    const fixedAxes=Object.freeze(Array.from(axes_km));
+    if(fixedAxes.some(v=>typeof v!=='number'||!Number.isFinite(v)||v<=0||v>10000000))fail('BODY_RADII_REQUIRED');
     if(typeof source!=='string'||!/^https:\/\//.test(source))fail('BODY_SOURCE_REQUIRED');
-    const ref=Object.freeze({id,naif_id,frame,kind,axes_km:Object.freeze([...axes_km]),source,
+    const ref=Object.freeze({id,naif_id,frame,kind,axes_km:fixedAxes,source,
       verified_pck:false,semantic_authority:'SOURCE_REVIEW_ONLY'});
     const loc=(lat,lon)=>{finite(lat);finite(lon);if(lat< -90||lat>90||Math.abs(lon)>36000)fail('INVALID_PLANETOCENTRIC_COORDINATES');
       return Object.freeze({body_id:id,frame,latitude_deg:lat,longitude_deg:wrapLongitude(lon),coordinate_type:'planetocentric/east-positive'});};
-    const rad=(lat,lon)=>{let p=loc(lat,lon),t=p.latitude_deg*DEG,l=p.longitude_deg*DEG,[a,b,c]=axes_km;
+    const rad=(lat,lon)=>{let p=loc(lat,lon),t=p.latitude_deg*DEG,l=p.longitude_deg*DEG,[a,b,c]=fixedAxes;
       return 1/Math.sqrt((Math.cos(t)*Math.cos(l)/a)**2+(Math.cos(t)*Math.sin(l)/b)**2+(Math.sin(t)/c)**2);};
     const xyz=(lat,lon,h=0)=>{let p=loc(lat,lon);finite(h);if(kind==='gas_giant'&&h!==0)fail('GAS_GIANT_HAS_NO_SURFACE_ALTITUDE_DATUM');
       if(Math.abs(h)>1e6||rad(lat,lon)+h<=0)fail('INVALID_HEIGHT');const R=rad(lat,lon)+h,t=p.latitude_deg*DEG,l=p.longitude_deg*DEG;
       return Object.freeze({body_id:id,frame,x_km:R*Math.cos(t)*Math.cos(l),y_km:R*Math.cos(t)*Math.sin(l),z_km:R*Math.sin(t),
         units:'km',not_ephemeris_transformed:true,source_status:'UNVERIFIED_PCK_DESCRIPTOR'});};
     const route=(p,q)=>{if(kind!=='solid')fail('NO_SOLID_SURFACE_ROUTE');const a=loc(p.lat,p.lon),b=loc(q.lat,q.lon);
-      return Object.freeze({body_id:id,distance_km:axes_km.reduce((x,y)=>x+y,0)/3*angularSeparation(a,b),
+      return Object.freeze({body_id:id,distance_km:fixedAxes.reduce((x,y)=>x+y,0)/3*angularSeparation(a,b),
         method:'SPHERICAL_MEAN_RADIUS_APPROXIMATION',not_ground_route:true});};
     return Object.freeze({descriptor:ref,location:loc,radiusAt:rad,bodyFixedXYZ:xyz,greatCircleKm:route,
       local_projection_only:true,requires_source_qualification:true,native_registered:false});

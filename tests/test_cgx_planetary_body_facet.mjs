@@ -53,4 +53,22 @@ for(const id of P.bodyIds){for(let lat=-80;lat<=80;lat+=20)for(let lon=-160;lon<
 for(let id of P.bodyIds){const x=P.bodyWorkset(id);eq(x.layers.length,6);eq(x.native_registered,false);ok(x.layers.every(l=>l.body_id===id));}
 throws(()=>P.bodyWorkset('earth',['invented']),'UNKNOWN_LAYER');
 throws(()=>P.bodyWorkset('earth',Array(21).fill('globe')),'INVALID_WORKSET');
+
+/* Successor hardening: immutable source descriptor and fail-closed metadata. */
+throws(()=>P.validateFieldEnvelope({...sat,layer:'terrain'}),'NO_SATURN_SOLID_TERRAIN');
+throws(()=>P.validateFieldEnvelope({...sat,layer:'terrain',terrain_surface:false}),'NO_SATURN_SOLID_TERRAIN');
+for(const epoch_utc of ['2026-02-30T08:00:00Z','2026-11-01T24:00:00Z','2026-11-01T08:00Z','2026-11-01T08:00:00+00:00','2026-11-01T08:00:60Z'])throws(()=>P.validateFieldEnvelope({...env,epoch_utc}),'INVALID_EPOCH');
+eq(P.validateFieldEnvelope({...env,epoch_utc:'2024-02-29T08:00:00.1Z'}).state,'REFERENCED_DATA_NOT_ADMITTED');
+for(const variables of [[null],[{name:' ',unit:'K'}],[{name:'T',unit:' '}],Array(1)])throws(()=>P.validateFieldEnvelope({...env,variables}),'VARIABLE_UNITS_REQUIRED');
+throws(()=>P.validateFieldEnvelope({...env,variables:[{name:'T',unit:'K'},{name:' T ',unit:'K'}]}),'DUPLICATE_FIELD_VARIABLE');
+for(const name of ['constructor','__proto__','toString'])throws(()=>P.capability('earth',name),'UNKNOWN_LAYER');
+ok(Object.isFrozen(P.layer_specs.weather.owners));ok(Object.isFrozen(P.layer_specs.weather.requires));
+const mutableAxes=[2575,2575,2575],immutableTitan=P.createBodyAdapter({...desc,axes_km:mutableAxes});
+mutableAxes[0]=1;mutableAxes[1]=2;mutableAxes[2]=3;
+near(immutableTitan.radiusAt(0,0),2575);near(immutableTitan.bodyFixedXYZ(0,0).x_km,2575);
+near(immutableTitan.greatCircleKm({lat:0,lon:0},{lat:0,lon:90}).distance_km,2575*Math.PI/2);
+eq(immutableTitan.descriptor.axes_km,[2575,2575,2575]);ok(Object.isFrozen(immutableTitan.descriptor.axes_km));
+throws(()=>P.createBodyAdapter({...desc,axes_km:Array(3)}),'BODY_RADII_REQUIRED');
+eq(P.validateFieldEnvelope(sat).actual_field_loaded,false);
+
 console.log(JSON.stringify({status:'PASS',checks,planetary_bodies:P.bodyIds,scoped_extension:'titan',frame_math:'reference_only',source_envelopes:'reference_only_no_raw_acceptance'}));

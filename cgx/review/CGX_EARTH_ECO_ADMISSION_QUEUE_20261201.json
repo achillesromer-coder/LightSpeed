@@ -44,10 +44,28 @@
         "verified_native_source_readback",
         "current_owner_scoped_lease",
         "independent_assurance",
-        "native_dbr_readback"
+        "native_dbr_readback",
+        "source_revision_review_and_repin_before_dispatch"
       ],
       "native_accepted": false,
-      "release_authorised": false
+      "release_authorised": false,
+      "source_revision_review": {
+        "schema": "CGX-REVIEW-SOURCE-SUCCESSOR/1",
+        "state": "HELD_PENDING_QUEUE_REQUALIFICATION",
+        "previous_git_blob_sha1": "a3a5ac7ff01d481987f03ea1f0dd552e51465321",
+        "previous_ref": "achillesromer-coder/LightSpeed@d9ca91dc0db7643d3b1238e2abbea6e7a5602dab:cgx/domain_templates/cgx_planetary_body_facet.js",
+        "review_parent_commit": "cfc3550e2ae5e76253bbd3e5897d60d4617d27a2",
+        "candidate_path": "cgx/domain_templates/cgx_planetary_body_facet.js",
+        "candidate_git_blob_sha1": "22de0a472163419269b6a6227b0e888602fc0d33",
+        "candidate_test_path": "tests/test_cgx_planetary_body_facet.mjs",
+        "candidate_test_git_blob_sha1": "9f55462996691d960b5e3fc7eeac2225bbe3becf",
+        "isolated_v8_regression_checks": 2155,
+        "new_checks": 25,
+        "real_node_ci_verified": false,
+        "source_identity_equivalent": false,
+        "native_accepted": false,
+        "release_authorised": false
+      }
     },
     {
       "component_id": "CGX-FACET-PLANETARY-UOS",
