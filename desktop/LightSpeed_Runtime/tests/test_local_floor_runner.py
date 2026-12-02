@@ -855,3 +855,54 @@ def test_common_uncertain_outcome_retains_existing_lock(tmp_path):
     with pytest.raises(LocalFloorRunnerError):
         with make():pass
     assert json.loads(path.read_text(encoding="utf-8"))==marker
+
+def test_claimed_compact_context_keeps_bound_text_and_constraints(tmp_path: Path) -> None:
+    contract_path = _contract(tmp_path)
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    source = tmp_path / "bound.txt"
+    source.write_text("Exact source fact with distinctive text.\n" * 40, encoding="utf-8")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    contract["source_context"] = [{"path": str(source), "sha256": digest, "max_chars": 600}]
+    contract["workflow_handoffs"] = [{"proposal": "OPTIONAL-HANDOFF-" * 100}]
+    floor = next(row for row in contract["floors"] if row["floor"] == "Neo")
+    floor["training_context"]["do_not_do"] = ["RETAIN-MANDATORY-CONSTRAINT"]
+    floor["training_context"]["learning_sequence"] = ["RETAIN-MANDATORY-LEARNING"]
+    contract_path.write_text(json.dumps(contract), encoding="utf-8")
+    receipt = run_floor(contract_path=contract_path, floor="Neo", dry_run=True,
+        execution_claim_id="1"*32, num_predict=1024, max_total_tokens=2048,
+        max_prompt_utf8_bytes=7000, max_source_excerpt_chars=600)
+    plan = receipt["context_hydration"]
+    assert plan["mode"] == "claimed_compact"
+    assert plan["estimate_is_hard_token_limit"] is False
+    assert plan["source_binding_count"] == 1
+    evidence = receipt["source_evidence"]
+    req = build_ollama_request(contract, floor, num_predict=1024, source_evidence=evidence, compact_context=True)
+    prompt = req["prompt"]
+    assert "OPTIONAL-HANDOFF" not in prompt
+    assert "RETAIN-MANDATORY-CONSTRAINT" in prompt and "RETAIN-MANDATORY-LEARNING" in prompt
+    assert digest in prompt and json.dumps(str(source)) in prompt
+    assert evidence[0]["sha256"] == digest
+    assert evidence[0]["excerpt"] in source.read_bytes().decode("utf-8-sig")
+    assert json.dumps(evidence[0]["excerpt"], ensure_ascii=False) in prompt
+    assert receipt["workflow_handoffs"] == contract["workflow_handoffs"]
+    assert receipt["request_overrides"]["num_predict"] == 1024
+    assert receipt["prompt_preflight"]["ceiling"] == 7000
+    assert receipt["prompt_sha256"] == hashlib.sha256(prompt.encode()).hexdigest()
+    assert len(prompt.encode()) < len(build_ollama_request(contract,floor,source_evidence=evidence)["prompt"].encode())
+
+
+def test_claimed_compact_never_truncates_policy(tmp_path: Path) -> None:
+    contract_path = _contract(tmp_path)
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    floor = next(row for row in contract["floors"] if row["floor"] == "Neo")
+    floor["training_context"]["do_not_do"] = ["MANDATORY-" * 1000]
+    contract_path.write_text(json.dumps(contract), encoding="utf-8")
+    def forbidden(*_):
+        raise AssertionError("mandatory policy cannot be truncated to force dispatch")
+    receipt = run_floor(contract_path=contract_path, floor="Neo", dry_run=False,
+        execution_claim_id="2"*32, num_predict=1024, max_total_tokens=2048,
+        max_prompt_utf8_bytes=7000, max_source_excerpt_chars=600,
+        http_post=forbidden, lock=False)
+    assert receipt["status"] == "blocked"
+    assert receipt["usage_accounting"]["ollama_generate_attempts"] == 0
+    assert receipt["context_hydration"]["target_met"] is False

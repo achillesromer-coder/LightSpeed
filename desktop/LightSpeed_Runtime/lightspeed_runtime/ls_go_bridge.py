@@ -716,6 +716,110 @@ class _PersistentCommandEnvelopeIndex:
         )
         return _row_mapping(cursor, cursor.fetchone())
 
+    @staticmethod
+    def _pre_authority_archive_link(cursor: Any, envelope: dict[str, Any], record: dict[str, Any]) -> tuple[int, int] | None:
+        """Resolve an existing pre-authority v1 identity to its unique terminal lifecycle.
+
+        No fresh legacy digest is accepted. Only original, already-indexed
+        content and exact existing terminal task/job metadata can qualify.
+        Never creates work, changes an outcome, or grants execution authority.
+        """
+        fields = {"schema_version", "command_id", "source", "title", "instruction",
+                  "target_floor", "oversight_floor", "priority", "execution_mode",
+                  "proof_required", "public_safe", "accepted_utc", "state"}
+        if (set(envelope) != fields or envelope.get("schema_version") != "lightspeed-go-command-v1"
+                or envelope.get("proof_required") is not True or envelope.get("public_safe") is not True
+                or record.get("command_id") != envelope.get("command_id")
+                or record.get("job_id") is not None or record.get("task_id") is not None
+                or record.get("queue_occurrence_count") != 1):
+            return None
+        contract = _command_contract(envelope)
+        original = _canonical_sha256({k: v for k, v in contract.items() if k in envelope})
+        if original != record.get("canonical_payload_sha256"):
+            return None
+        ident = envelope["command_id"]
+        cursor.execute(
+            "SELECT id,status,description,metadata_json FROM tasks "
+            "WHERE json_extract(CASE WHEN json_valid(metadata_json) THEN metadata_json ELSE '{}' END, '$.command_id')=? LIMIT 2",
+            (ident,),
+        )
+        tasks = [_row_mapping(cursor, row) for row in cursor.fetchmany(2)]
+        if len(tasks) != 1:
+            return None
+        task = tasks[0]
+        if (task.get("status") not in {"completed", "blocked", "held"}
+                or task.get("description") != envelope["instruction"]):
+            return None
+        cursor.execute(
+            "SELECT id,task_id,status,params_json FROM jobs WHERE job_type=? "
+            "AND json_extract(CASE WHEN json_valid(params_json) THEN params_json ELSE '{}' END, '$.command_id')=? LIMIT 2",
+            ("ls_go_command", ident),
+        )
+        jobs = [_row_mapping(cursor, row) for row in cursor.fetchmany(2)]
+        if len(jobs) != 1:
+            return None
+        job = jobs[0]
+        try:
+            params = json.loads(job["params_json"])
+        except (ValueError, TypeError, KeyError):
+            return None
+        if (job.get("task_id") != task.get("id") or job.get("status") != task["status"]
+                or not isinstance(params, dict)
+                or set(params) != {"command_id", "instruction", "execution_mode", "oversight_floor"}
+                or any(params[k] != envelope[k] for k in params)):
+            return None
+        cursor.execute(
+            "SELECT command_id FROM ls_go_command_identities WHERE (job_id=? OR task_id=?) AND command_id<>? LIMIT 1",
+            (job["id"], task["id"], ident),
+        )
+        if cursor.fetchone() is not None:
+            return None
+        return int(task["id"]), int(job["id"])
+
+    def _repair_indexed_archives(self, cursor: Any, identity: tuple[int, int], indexed_offset: int) -> int:
+        """Bounded recovery of existing indexed offsets, in the native index transaction."""
+        cursor.execute(
+            "SELECT * FROM ls_go_command_identities WHERE task_id IS NULL AND job_id IS NULL "
+            "AND queue_occurrence_count=1 AND first_queue_offset IS NOT NULL "
+            "AND last_queue_offset<=? ORDER BY first_queue_offset LIMIT 100", (indexed_offset,),
+        )
+        records = [_row_mapping(cursor, row) for row in cursor.fetchmany(100)]
+        repaired = 0
+        if not records:
+            return repaired
+        scanned = 0
+        with self.path.open("rb") as stream:
+            if self._file_identity(os.fstat(stream.fileno())) != identity:
+                raise CommandQueueIndexStale("command queue changed before archive recovery")
+            for record in records:
+                start, end = record["first_queue_offset"], record["last_queue_offset"]
+                if (type(start) is not int or type(end) is not int or not 0 <= start < end <= indexed_offset
+                        or end - start > self.SCAN_BYTES or scanned + end - start > self.SCAN_BYTES):
+                    continue
+                stream.seek(start)
+                raw = stream.read(end - start)
+                scanned += len(raw)
+                if len(raw) != end - start or not raw.endswith(b"\n") or raw.count(b"\n") != 1:
+                    raise CommandQueueIndexStale("indexed archive offset no longer matches queue")
+                try:
+                    envelope = json.loads(raw)
+                except (ValueError, TypeError) as exc:
+                    raise CommandQueueIndexStale("indexed archive JSON is invalid") from exc
+                if not isinstance(envelope, dict) or envelope.get("command_id") != record["command_id"]:
+                    raise CommandQueueIndexStale("indexed archive identity no longer matches queue")
+                link = self._pre_authority_archive_link(cursor, envelope, record)
+                if link is None:
+                    continue
+                cursor.execute(
+                    "UPDATE ls_go_command_identities SET task_id=?,job_id=?,updated_at=? "
+                    "WHERE command_id=? AND canonical_payload_sha256=? AND task_id IS NULL AND job_id IS NULL",
+                    (*link, utc_now_iso(), record["command_id"], record["canonical_payload_sha256"]),
+                )
+                if cursor.rowcount != 1:
+                    raise CommandQueueIndexStale("archive identity changed during repair")
+                repaired += 1
+        return repaired
+
     def _record_line(self, cursor: Any, raw_line: bytes, start: int, end: int) -> None:
         try:
             envelope = json.loads(raw_line.decode("utf-8", errors="strict"))
@@ -730,15 +834,53 @@ class _PersistentCommandEnvelopeIndex:
         command_id = str(envelope["command_id"])
         computed_hash = _command_payload_sha256(envelope)
         declared_hash = str(envelope.get("canonical_payload_sha256") or computed_hash)
-        if declared_hash != computed_hash:
-            raise CommandQueueIndexStale(
-                f"command queue payload hash mismatch for {command_id!r}"
-            )
         cursor.execute(
-            "SELECT canonical_payload_sha256 FROM ls_go_command_identities WHERE command_id = ?",
+            "SELECT canonical_payload_sha256, job_id, task_id FROM ls_go_command_identities WHERE command_id = ?",
             (command_id,),
         )
         existing = cursor.fetchone()
+        if declared_hash != computed_hash:
+            # Only recognise an existing terminal v1 archival record. Never
+            # create an identity or grant execution from a legacy digest.
+            record = _row_mapping(cursor, existing) if existing else {}
+            legacy = _command_contract(envelope)
+            legacy.pop("action_type", None)
+            eligible = (
+                envelope.get("schema_version") == "lightspeed-go-command-v1"
+                and not any(key in envelope for key in (
+                    "action_type", "action_payload", "frontier_request", "frontier_authenticated_actor"
+                ))
+                and record.get("canonical_payload_sha256") == declared_hash
+                and type(record.get("job_id")) is int
+                and type(record.get("task_id")) is int
+                and _canonical_sha256(legacy) == declared_hash
+            )
+            if eligible:
+                cursor.execute(
+                    "SELECT task_id, status, params_json FROM jobs WHERE id = ? AND job_type = ?",
+                    (record["job_id"], "ls_go_command"),
+                )
+                job = cursor.fetchone()
+                linked = _row_mapping(cursor, job) if job else {}
+                cursor.execute("SELECT status FROM tasks WHERE id = ?", (record["task_id"],))
+                task = cursor.fetchone()
+                task_record = _row_mapping(cursor, task) if task else {}
+                try:
+                    params = json.loads(linked.get("params_json") or "{}")
+                except (ValueError, TypeError):
+                    params = None
+                eligible = (
+                    linked.get("task_id") == record["task_id"]
+                    and linked.get("status") in {"completed", "blocked", "held"}
+                    and task_record.get("status") == linked.get("status")
+                    and isinstance(params, dict)
+                    and params.get("command_id") == command_id
+                )
+            if not eligible:
+                raise CommandQueueIndexStale(
+                    f"command queue payload hash mismatch for {command_id!r}"
+                )
+            computed_hash = declared_hash
         if existing:
             existing_hash = str(_row_mapping(cursor, existing)["canonical_payload_sha256"])
             if existing_hash != computed_hash:
@@ -841,6 +983,11 @@ class _PersistentCommandEnvelopeIndex:
         if self._file_identity(after) != identity or int(after.st_size) < int(before.st_size):
             raise CommandQueueIndexStale("command queue changed during bounded indexing")
         complete = indexed_offset >= int(after.st_size)
+        repaired_archives = self._repair_indexed_archives(cursor, identity, indexed_offset) if complete else 0
+        final_stat = self.path.stat()
+        if (self._file_identity(final_stat) != identity or final_stat.st_size != after.st_size
+                or final_stat.st_mtime_ns != after.st_mtime_ns):
+            raise CommandQueueIndexStale("command queue changed during archive recovery")
         cursor.execute(
             "INSERT INTO ls_go_command_queue_state "
             "(queue_key, queue_path, device, inode, indexed_offset, observed_size, "
@@ -866,6 +1013,7 @@ class _PersistentCommandEnvelopeIndex:
             "offset": indexed_offset,
             "size": int(after.st_size),
             "scanned_bytes": consumed,
+            **({"archival_links_repaired": repaired_archives} if repaired_archives else {}),
         }
 
     def synchronize(self) -> dict[str, Any]:

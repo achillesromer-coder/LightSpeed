@@ -48,6 +48,48 @@ FLOOR_NATIVE_BUDGET = {
 }
 
 
+def measured_floor_budget_rejection(receipt: dict[str, Any], budget: dict[str, Any]) -> bool:
+    """Prove a finished, rejected inference, never a successful execution.
+
+    Called only after the exact floor, receipt path and execution claim have
+    been matched. Missing counters, incomplete responses, and ambiguous
+    cancellation remain recovery holds. No budget is increased.
+    """
+    if type(receipt) is not dict or budget != FLOOR_NATIVE_BUDGET:
+        return False
+    usage = receipt.get("usage_accounting")
+    response = receipt.get("response")
+    prompt = receipt.get("prompt_preflight")
+    postflight = receipt.get("total_token_postflight")
+    overrides = receipt.get("request_overrides")
+    if not all(type(x) is dict for x in (usage, response, prompt, postflight, overrides)):
+        return False
+    pt, ct, total = (usage.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
+    return (
+        receipt.get("status") == "blocked"
+        and receipt.get("dry_run") is False
+        and receipt.get("server_outcome_uncertain") is False
+        and receipt.get("error") == "total token postflight ceiling exceeded or Ollama counters are unavailable"
+        and usage.get("state") == "MEASURED_OLLAMA_RESPONSE"
+        and all(type(x) is int and x >= 0 for x in (pt, ct, total))
+        and total == pt + ct and total > budget["total_token_postflight_ceiling"]
+        and response.get("done") is True
+        and type(response.get("prompt_eval_count")) is int and response["prompt_eval_count"] == pt
+        and type(response.get("eval_count")) is int and response["eval_count"] == ct
+        and type(usage.get("ollama_generate_attempts")) is int and usage["ollama_generate_attempts"] == 1
+        and type(usage.get("tool_calls")) is int and usage["tool_calls"] == budget["model_function_tool_calls"]
+        and usage.get("tool_call_scope") == "model_function_tools_not_exposed_by_local_generate"
+        and usage.get("budget_enforced") is False
+        and postflight == {"ceiling": budget["total_token_postflight_ceiling"],
+                           "state": "exceeded", "hard_generation_limit": False}
+        and type(prompt.get("utf8_bytes")) is int and 0 < prompt["utf8_bytes"] <= budget["prompt_utf8_byte_ceiling"]
+        and prompt.get("ceiling") == budget["prompt_utf8_byte_ceiling"]
+        and prompt.get("state") == "within_ceiling" and prompt.get("hard_token_limit") is False
+        and receipt.get("source_excerpt_char_cap") == budget["source_excerpt_char_cap"]
+        and overrides.get("num_predict") == budget["requested_completion_token_cap"]
+    )
+
+
 class FloorExecutionUncertain(RuntimeError):
     """The client was stopped, but server completion/cancellation is unknown."""
 
@@ -509,11 +551,112 @@ class LSGoJobConsumer:
             source_sha256=request["source_sha256"],
         )
 
+    def _measured_rejection_recovery(self, job: dict[str, Any], command_id: str) -> dict[str, Any] | None:
+        """Project exact runner evidence into a blocked result, without inference.
+
+        Only a prior measured postflight rejection with matching latest and
+        weekly-ledger copies qualifies. Recovery is not a renewed lease, new
+        command, successful execution, or native distributed admission.
+        """
+        from lightspeed_runtime import local_floor_runner as runner
+        meta = _json_dict(job.get("metadata_json"))
+        claim = meta.get("ls_go_execution_claim")
+        marker = meta.get("ls_go_execution_uncertain")
+        params = _json_dict(job.get("params_json"))
+        if not (type(claim) is dict and type(marker) is dict
+                and job.get("status") == "running"
+                and claim.get("purpose") == "execute"
+                and claim.get("lease_schema") == CLAIM_LEASE_SCHEMA
+                and claim.get("job_id") == job.get("id")
+                and claim.get("task_id") == job.get("task_id")
+                and claim.get("command_id") == command_id
+                and claim.get("job_params_sha256") == hashlib.sha256(job["params_json"].encode("utf-8")).hexdigest()
+                and claim.get("pool_identity") == {"project_id": job.get("project_id"), "z_context": job.get("z_context")}
+                and claim.get("native_budget") == FLOOR_NATIVE_BUDGET
+                and re.fullmatch(r"[0-9a-f]{32}", str(claim.get("claim_id") or ""))
+                and marker.get("claim_id") == claim.get("claim_id")
+                and marker.get("reason") == "floor_child_nonzero_exit"
+                and marker.get("server_cancellation_verified") is False
+                and params.get("action_type") == "local_floor_wakeup"
+                and params.get("execute", True) is True
+                and params.get("allow_heavy", False) is False
+                and type(claim.get("pid")) is int and claim["pid"] > 0
+                and not _pid_alive(claim["pid"])):
+            return None
+        floor = params.get("floor") or job.get("z_context")
+        target = params.get("receipt_target") or "neo"
+        if not isinstance(floor, str) or floor != job.get("z_context") or target not in {"neo", "floor"}:
+            return None
+        try:
+            contract_path = runner.DEFAULT_CONTRACT_PATH
+            contract = runner.load_contract(contract_path)
+            if (Path(contract["root"]).resolve() != contract_path.parents[2].resolve()
+                    or runner.resolve_contract_shell_root(contract).resolve() != self.shell_root.resolve()):
+                return None
+            selected = runner.select_floor(contract, floor=floor).floor
+            latest = runner.resolve_receipt_path(contract, selected, receipt_target=target)
+            # Never follow a receipt-supplied path to read evidence.
+            if latest.is_symlink() or not latest.is_file() or latest.stat().st_size > 2 * 1024 * 1024:
+                return None
+            raw = latest.read_bytes()
+            receipt = json.loads(raw)
+            if (not measured_floor_budget_rejection(receipt, claim["native_budget"])
+                    or receipt.get("floor") != floor
+                    or receipt.get("execution_claim_id") != claim["claim_id"]
+                    or receipt.get("contract_id") != contract.get("contract_id")
+                    or receipt.get("receipt_path") != str(latest)
+                    or receipt.get("model") != (selected.get("ollama_connection") or {}).get("model")):
+                return None
+            created = datetime.fromisoformat(receipt["created_at"])
+            observed = datetime.fromisoformat(marker["observed_utc"])
+            if (not _claim_lease_live(claim, at=created)
+                    or observed.tzinfo is None or observed > datetime.now(UTC)
+                    or not _claim_lease_live(claim, at=observed)
+                    or abs((observed - created).total_seconds()) > 30):
+                return None
+            iso = created.astimezone(UTC).isocalendar()
+            ledger = Path(contract["root"]) / "logs" / "receipts" / f"local_floor_runner_{iso.year}_W{iso.week:02d}.jsonl"
+            if (receipt.get("receipt_ledger_path") != str(ledger)
+                    or ledger.is_symlink() or not ledger.is_file()
+                    or ledger.stat().st_size > 16 * 1024 * 1024):
+                return None
+            matches = []
+            with ledger.open("rb") as stream:
+                for line in stream:
+                    if claim["claim_id"].encode("ascii") not in line:
+                        continue
+                    row = json.loads(line)
+                    if isinstance(row, dict) and row.get("execution_claim_id") == claim["claim_id"]:
+                        matches.append(row)
+            if matches != [receipt] or latest.read_bytes() != raw:
+                return None
+        except (OSError, ValueError, TypeError, KeyError, runner.LocalFloorRunnerError):
+            return None
+        return {
+            "schema_version": RESULT_SCHEMA,
+            "result_id": result_id_for(command_id),
+            "command_id": command_id, "job_id": job["id"], "task_id": job["task_id"],
+            "target_floor": floor, "action_type": "local_floor_wakeup",
+            "status": "blocked", "error": receipt["error"],
+            "source": "LightSpeed native consumer recovery",
+            "created_utc": receipt["created_at"], "completed_utc": receipt["created_at"],
+            "execution_claim": claim, "floor_receipt": receipt,
+            "recovery_evidence": {
+                "kind": "measured_postflight_budget_rejection",
+                "source_receipt_sha256": hashlib.sha256(raw).hexdigest(),
+                "original_uncertainty": marker,
+                "ledger_exact_match_count": 1, "model_replayed": False,
+                "budget_increased": False, "native_admitted": False,
+            },
+            "public_publish_authorized": False, "drive_write_executed": False,
+        }
+
     def _reconcile_running_job_receipt(self, job_id: int) -> bool:
         """Atomically finish only a prior run with an exact durable result.
 
-        Unknown execution remains running for the startup hold. This route
-        never calls an action or creates a replacement result receipt.
+        Unknown execution remains running. Exact measured budget rejections
+        may be recovered as blocked from the original runner evidence.
+        This route never calls an action or replays inference.
         """
         connection = getattr(self.db, "get_connection", None)
         if not callable(connection):
@@ -527,14 +670,31 @@ class LSGoJobConsumer:
             if raw_job is None:
                 return False
             job = dict(raw_job)
-            if _json_dict(job["metadata_json"]).get("ls_go_execution_uncertain"):
-                return False
+            job_meta = _json_dict(job["metadata_json"])
+            uncertain = job_meta.get("ls_go_execution_uncertain")
             if job["status"] != "running" or type(job.get("task_id")) is not int:
                 return False
             command_id = str(_json_dict(job.get("params_json")).get("command_id") or "").strip()
             if not command_id:
                 return False
             result = self._existing_result(command_id)
+            recovery = None
+            if uncertain:
+                recovery = self._measured_rejection_recovery(job, command_id)
+                if recovery is None:
+                    return False
+                if result:
+                    candidate = dict(result)
+                    candidate.pop("receipt_path", None)
+                    if not _same_claim(candidate, recovery):
+                        return False
+                else:
+                    # Avoid overwriting any conflicting or malformed artifact.
+                    if (result_file_path(self.shell_root, command_id).exists()
+                            or _legacy_result_file_path(self.shell_root, command_id).exists()):
+                        return False
+                    result = dict(recovery)
+                    result["receipt_path"] = str(result_file_path(self.shell_root, command_id))
             task_id = job["task_id"]
             if not (
                 type(result.get("job_id")) is int and result.get("job_id") == job_id
@@ -594,6 +754,11 @@ class LSGoJobConsumer:
             final_status = str(result["status"])
             if task["status"] in {"completed", "blocked", "held"} and task["status"] != final_status:
                 return False
+            if recovery is not None:
+                if not self._existing_result(command_id):
+                    result = self._persist_result(result)
+                job_meta.pop("ls_go_execution_uncertain")
+                job_meta["floor_recovery_evidence"] = recovery["recovery_evidence"]
             metadata = _json_dict(task.get("metadata_json"))
             metadata["ls_go_local_result"] = {
                 "result_id": result["result_id"],
@@ -610,9 +775,10 @@ class LSGoJobConsumer:
             if task_update.rowcount != 1:
                 raise RuntimeError("running result task changed during reconciliation")
             job_update = conn.execute(
-                "UPDATE jobs SET status = ?, result_json = ?, error = ?, completed_at = ?, updated_at = ? "
+                 "UPDATE jobs SET status = ?, result_json = ?, error = ?, completed_at = ?, updated_at = ?, metadata_json = ? "
                 "WHERE id = ? AND job_type = ? AND status = ? AND params_json = ? AND task_id = ?",
                 (final_status, json.dumps(result, ensure_ascii=False), result.get("error"), now, now,
+                 json.dumps(job_meta, ensure_ascii=False) if recovery is not None else job["metadata_json"],
                  job_id, "ls_go_command", "running", job["params_json"], task_id),
             )
             if job_update.rowcount != 1:
@@ -1078,8 +1244,8 @@ class LSGoJobConsumer:
                 raise FloorExecutionUncertain(
                     "floor client stopped; Ollama server outcome unverified; retain running claim for recovery"
                 ) from exc
-        # Exit 1 can mean a durable pre-inference rejection, not an unknown run.
-        # All other nonzero exits remain uncertain.
+        # Exit 1 can mean a durable pre-inference or measured postflight rejection.
+        # Other nonzero exits remain uncertain.
         if child.returncode not in (0, 1):
             self._hold_floor_uncertain(job_id, "floor_child_nonzero_exit")
         try:
@@ -1095,6 +1261,8 @@ class LSGoJobConsumer:
                 or receipt.get("status") != summary.get("status")):
             self._hold_floor_uncertain(job_id, "floor_receipt_identity_mismatch")
         if child.returncode == 1:
+            if measured_floor_budget_rejection(receipt, budget):
+                return receipt
             usage = receipt.get("usage_accounting")
             if not (receipt.get("status") == "blocked"
                     and receipt.get("dry_run") is False

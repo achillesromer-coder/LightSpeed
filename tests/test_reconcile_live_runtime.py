@@ -219,10 +219,12 @@ def test_installed_cgx_catalogue_snapshot_can_resolve_without_git_checkout(
     runtime = tmp_path / "installed"
     mappings = module.build_mappings(repo, runtime)
     catalogues = [x for x in mappings if x.target_relative.startswith("Core/cgx_catalogue/")]
-    assert len(catalogues) == 25
-    assert all("credentials" not in x.target_relative.lower() and
-               "/data/" not in x.target_relative.lower()
-               for x in catalogues)
+    assert len(catalogues) == 28
+    assert all("credentials" not in x.target_relative.lower() for x in catalogues)
+    assert {x.target_relative for x in catalogues if "/data/" in x.target_relative.lower()} == {
+        "Core/cgx_catalogue/data/digital-twin/twin_record_source_lineage_2026-09-14.json",
+        "Core/cgx_catalogue/data/digital-twin/complete_digital_asset_manifest_2026-09-12.json",
+    }
     import shutil
     for item in catalogues:
         item.target.parent.mkdir(parents=True, exist_ok=True)
@@ -245,3 +247,17 @@ def test_installed_cgx_catalogue_snapshot_can_resolve_without_git_checkout(
     assert "role:neo" in view["references"]
     assert "route:cgx.plan_query" in view["references"]
     assert view["native_admitted"] is False
+
+    # Execute the actual standalone resolver from an installed layout with no
+    # source checkout fallback. Check its full index against the canonical one.
+    import runpy
+    from lightspeed_runtime import cgx_object_context as canonical
+    installed_context = installed_module.with_name("cgx_object_context.py")
+    for name in ("cgx_object_context.py", "cgx_catalogue_root.py"):
+        shutil.copy2(repo / "desktop/LightSpeed_Runtime/lightspeed_runtime" / name,
+                     installed_module.with_name(name))
+    installed = runpy.run_path(str(installed_context))
+    assert installed["REPO_ROOT"] == root
+    assert installed["twin_source_review_index"]() == canonical.twin_source_review_index()
+    first = next(iter(canonical.twin_source_review_index()["references"]))
+    assert installed["resolve_object_context"](first) == canonical.resolve_object_context(first)
