@@ -8,21 +8,33 @@ on:
       - 'apps/cgx-android-link/**'
       - '.github/workflows/cgx-android-test-apk.yml'
   workflow_dispatch:
+    inputs:
+      upload_test_apk:
+        description: 'Publish the debug APK as a public-repository Actions artifact'
+        type: boolean
+        default: false
   pull_request:
     branches:
-      - feature/lsgo-mobile-link-20261013
+      - main
+    paths:
+      - 'apps/cgx-android-link/**'
+      - '.github/workflows/cgx-android-test-apk.yml'
 
 permissions:
   contents: read
 
 jobs:
   build-cgx-link-apk:
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/lsgo-mobile-link-20261013') }}
     name: Build Android CGX handler (test only)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Check out exact tested source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -57,7 +69,7 @@ jobs:
           SDK_BASE="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           APK="apps/cgx-android-link/app/build/outputs/apk/debug/app-debug.apk"
           "$SDK_BASE/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee SIGNATURE-INFO.txt
-          "$SDK_BASE/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5 | tee PACKAGE-INFO.txt
+          "$SDK_BASE/build-tools/35.0.0/aapt" dump badging "$APK" | sed -n '1,5p' | tee PACKAGE-INFO.txt
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' SIGNATURE-INFO.txt
           grep -q "package: name='au.com.cognigrex.cgxlink'" PACKAGE-INFO.txt
 
@@ -71,12 +83,13 @@ jobs:
           cd cgx-android-apk-output
           sha256sum CGX-Link-Android-Test.apk > SHA256SUMS.txt
           cp ../SIGNATURE-INFO.txt ../PACKAGE-INFO.txt .
-          printf 'Source SHA: %s\nVariant: debug; test only, not production\nPackage: au.com.cognigrex.cgxlink\n' "$GITHUB_SHA" > BUILD-INFO.txt
+          printf 'Source SHA: %s\nVariant: debug; test only, not production\nPackage: au.com.cognigrex.cgxlink\n' "$(git rev-parse HEAD)" > BUILD-INFO.txt
           ls -lh CGX-Link-Android-Test.apk
 
       # This repository is public. An Actions artifact is NOT a private owner-source store.
       # Upload only the synthetic/test debug APK and non-secret build metadata.
       - name: Upload short-lived public-repository test APK artifact
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_test_apk }}
         uses: actions/upload-artifact@v4
         with:
           name: CGX-Link-Android-Test-APK
