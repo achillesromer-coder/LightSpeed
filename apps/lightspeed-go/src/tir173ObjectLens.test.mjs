@@ -2,7 +2,7 @@ import {test} from 'vitest';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {publicTirDictionary,requestPublicTirLoad} from './tir173PublicPreview';
+import {publicTirDictionary,publicTirComponentEvidenceState,requestPublicTirLoad} from './tir173PublicPreview';
 const source=readFileSync(new URL('../../../docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/geometry_language/T173_NEO_ROLE_PROJECTION.review.json',import.meta.url));
 test('public dictionary binds exact source bytes, not reserialized JSON',async()=>{
  const d=await publicTirDictionary();assert.equal(d.source_sha256,createHash('sha256').update(source).digest('hex'));
@@ -28,14 +28,15 @@ test('single lazy Objects inspector, no replacement app or standalone tab',()=>{
 });
 
 
-test('reconciled inspector restores evidence views without fabricating public LOAD plans',()=>{
+test('public inspector preserves shorthand and holds full evidence on the authorised route',()=>{
  const ui=readFileSync(new URL('./tir173PublicPreview.ts',import.meta.url),'utf8');
- for(const id of ['tir-archetype','tir-instance','tir-intent-command','tir-neo-file','tir-neo-case'])
+ for(const id of ['tir-component-evidence','tir-intent-command','tir-neo-file','tir-neo-case'])
   assert.equal((ui.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
  assert.match(ui,/bindTirIntentToExistingPlans\(d,cap,lens\.context/);
  assert.match(ui,/loadPlan:null,atlas:componentAtlas/);
- assert.match(ui,/reviewTirComponentArchetype\(d,cap/);
- assert.match(ui,/reviewTirExistingInstance\(d,cap/);
+ assert.doesNotMatch(ui,/reviewTirComponentArchetype|reviewTirExistingInstance|component_geometry_atlas|component_physical_proof_ladder|component_instance_build_packet_contract|component_instance_population/);
+ assert.match(ui,/component_evidence:componentEvidence/);
+ assert.doesNotMatch(ui,/archetype_review|instance_review/);
  assert.match(ui,/requestPublicTirLoad\(cap\.object_ref,h,!navigator\.onLine\)/);
  assert.match(ui,/sourceDigest\(neoProjectionRaw\)/);
  assert.match(ui,/review:public:secondary-shape:/);
@@ -51,4 +52,11 @@ test('user-selected Neo evidence stays in memory and stale reads cannot win',()=
  assert.doesNotMatch(ui,/fetch\(|localStorage|sessionStorage|indexedDB/);
  const exportRecord=ui.slice(ui.indexOf('   last={'),ui.indexOf("   el(root,'tir-display')"));
  assert.doesNotMatch(exportRecord,/localReview|localFileSha/);
+});
+
+test('public component evidence export contains only the review hold',()=>{
+ assert.deepEqual(publicTirComponentEvidenceState(),{
+  status:'AUTHORISED_EVIDENCE_REVIEW_REQUIRED',source_hydrated:false,
+  physical_state:'UNVERIFIED',native_admitted:false,execution_performed:false,
+ });
 });
