@@ -2,6 +2,8 @@ import importlib.util
 from pathlib import Path
 import hashlib
 import json
+from http.client import RemoteDisconnected
+from urllib.error import URLError
 import pytest
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,7 +21,7 @@ def test_outbound_status_has_independent_hash_readback_and_no_secret_projection(
             sha=hashlib.sha256(json.dumps(payload,separators=(",",":"),ensure_ascii=False).encode()).hexdigest()
             records.update(stored=True,sha256=sha,report=payload)
         return dict(records)
-    result=m.exchange_status("https://lightspeed-go.example.chatgpt.site","test-service-access",
+    result=m.exchange_status(m.SITE_ORIGIN,"test-service-access",
       local_status={"ok":True,"auth":{"configured":True,"password":"do-not-transfer"}},transport=transport)
     assert result["status_exchange_verified"] is True
     assert result["execution_authorized"] is False
@@ -31,11 +33,11 @@ def test_hash_mismatch_fails_without_second_submission():
         calls.append(payload)
         return {"stored":True,"sha256":"wrong"}
     with pytest.raises(ValueError,match="readback"):
-        m.exchange_status("https://lightspeed-go.example.chatgpt.site","token",local_status={"ok":True},transport=transport)
+        m.exchange_status(m.SITE_ORIGIN,"token",local_status={"ok":True},transport=transport)
     assert len(calls)==2
     assert calls[1] is None
 
-@pytest.mark.parametrize("origin",["http://example.chatgpt.site","https://example.chatgpt.site@evil.test","https://example.chatgpt.site/path","https://other.example","https://example.chatgpt.site:8443"])
+@pytest.mark.parametrize("origin",["http://example.chatgpt.site","https://example.chatgpt.site@evil.test","https://example.chatgpt.site/path","https://other.example","https://other-owner.chatgpt.site","https://lightspeed-go.nathaniel-b.chatgpt.site:8443"])
 def test_outbound_destination_is_the_existing_sites_origin(origin):
     with pytest.raises(ValueError,match="existing HTTPS"):
         m.exchange_status(origin,"token",local_status={"ok":True})
@@ -78,3 +80,43 @@ def test_http_response_is_bounded_and_typed(http_exchange, path, error):
 def test_direct_http_response_is_accepted(http_exchange):
     origin, _ = http_exchange
     assert m._request(origin + "/valid") == {"ok": True}
+
+@pytest.mark.parametrize("error", [TimeoutError(), RemoteDisconnected(), URLError(TimeoutError())])
+def test_lost_upload_acknowledgement_recovers_exact_readback_without_replay(error):
+    calls = []
+    record = {}
+    def transport(url, token, payload=None):
+        calls.append(payload)
+        if payload is not None:
+            record.update(report=payload, sha256=hashlib.sha256(
+                json.dumps(payload,separators=(",",":"),ensure_ascii=False).encode()).hexdigest())
+            raise error
+        return record
+    result = m.exchange_status(m.SITE_ORIGIN, "synthetic-token",
+        local_status={"ok": True}, transport=transport)
+    assert len(calls) == 2 and calls[1] is None
+    assert result["status_exchange_verified"] is True
+    assert result["upload_acknowledgement_received"] is False
+    assert result["execution_authorized"] is False
+
+def test_lost_upload_acknowledgement_with_old_readback_stays_held():
+    calls = []
+    def transport(url, token, payload=None):
+        calls.append(payload)
+        if payload is not None:
+            raise TimeoutError()
+        return {"report":{"ok":False},"sha256":"old"}
+    with pytest.raises(ValueError, match="no retry sent"):
+        m.exchange_status(m.SITE_ORIGIN, "synthetic-token",
+            local_status={"ok": True}, transport=transport)
+    assert len(calls) == 2 and calls[1] is None
+
+def test_non_timeout_url_failure_is_not_retried_or_reconciled():
+    calls = []
+    def transport(url, token, payload=None):
+        calls.append(payload)
+        raise URLError("not a timeout")
+    with pytest.raises(URLError, match="not a timeout"):
+        m.exchange_status(m.SITE_ORIGIN, "synthetic-token",
+            local_status={"ok": True}, transport=transport)
+    assert len(calls) == 1
