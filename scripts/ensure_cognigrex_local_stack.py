@@ -244,6 +244,33 @@ def write_receipt(path: Path, payload: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
+def consumer_heartbeat_observation(
+    lock_path: Path, max_age_seconds: int
+) -> dict[str, Any]:
+    """Observe the worker separately. Never acquire or retire its lock here."""
+    try:
+        payload = json.loads(lock_path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("invalid lock object")
+        stamp = datetime.fromisoformat(str(payload["heartbeat_utc"]).replace("Z", "+00:00"))
+        age = (utc_now() - stamp).total_seconds()
+        if not isinstance(payload.get("generation"), str) or not payload["generation"].strip():
+            raise ValueError("invalid lock generation")
+        if type(payload.get("pid")) is not int or payload["pid"] <= 0:
+            raise ValueError("invalid lock process")
+        if age < 0:
+            return {"heartbeat": "future", "worker_state": None}
+        if age > max_age_seconds:
+            return {"heartbeat": "stale", "worker_state": None}
+        state = payload.get("state")
+        state = state if state in ("starting", "ready") else "other"
+        return {"heartbeat": "current", "worker_state": state}
+    except FileNotFoundError:
+        return {"heartbeat": "missing", "worker_state": None}
+    except (OSError, KeyError, ValueError, TypeError):
+        return {"heartbeat": "unverified", "worker_state": None}
+
+
 def observe(root: Path, *, max_heartbeat_age: int) -> dict[str, Any]:
     lock_path = (
         root
@@ -261,6 +288,9 @@ def observe(root: Path, *, max_heartbeat_age: int) -> dict[str, Any]:
         "bridge": bridge_status_healthy(root),
         "bridge_tcp": port_open(8765),
         "merovingian_heartbeat": heartbeat_fresh(lock_path, max_heartbeat_age),
+        "native_consumer": consumer_heartbeat_observation(
+            lock_path.with_name("ls_go_job_consumer.lock.json"), max_heartbeat_age
+        ),
         "go_interface": go_interface_healthy(),
         "desktop_process": desktop_process,
         "desktop_http": bool(desktop_http["healthy"]),
@@ -331,6 +361,8 @@ def main(argv: list[str] | None = None) -> int:
         "action": "repair" if needs_repair else "observe",
         "before": before,
         "after": after,
+        # A current heartbeat is not proof of a claim, lease, or execution.
+        "native_execution_verified": False,
         "launch_exit_code": launch_exit_code,
         "launch_error": launch_error,
         "go_launch_error": go_launch_error,
