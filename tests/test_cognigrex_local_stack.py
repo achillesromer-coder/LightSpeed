@@ -577,3 +577,40 @@ def test_heartbeat_rejects_future_timestamp(
     )
 
     assert not watchdog_module.heartbeat_fresh(lock)
+
+
+@pytest.mark.parametrize(("delta", "data", "expected"), [
+    (0, {"pid": 13, "generation": "sample", "state": "ready"}, "current"),
+    (181, {"pid": 13, "generation": "sample", "state": "ready"}, "stale"),
+    (-1, {"pid": 13, "generation": "sample", "state": "ready"}, "future"),
+    (0, {"pid": True, "generation": "sample"}, "unverified"),
+    (0, {"pid": 13, "generation": ""}, "unverified"),
+])
+def test_native_worker_heartbeat_observation(watchdog_module, tmp_path, monkeypatch, delta, data, expected):
+    from datetime import UTC, datetime, timedelta
+    now = datetime(2026, 12, 8, tzinfo=UTC)
+    monkeypatch.setattr(watchdog_module, "utc_now", lambda: now)
+    path = tmp_path / "ls_go_job_consumer.lock.json"
+    assert watchdog_module.consumer_heartbeat_observation(path, 180)["heartbeat"] == "missing"
+    path.write_text(json.dumps({**data, "heartbeat_utc": (now - timedelta(seconds=delta)).isoformat()}), encoding="utf-8")
+    before = path.read_bytes()
+    result = watchdog_module.consumer_heartbeat_observation(path, 180)
+    assert result["heartbeat"] == expected
+    assert path.read_bytes() == before
+
+
+def test_stale_native_worker_does_not_trigger_bridge_repair(watchdog_module, tmp_path, monkeypatch):
+    healthy = {
+        "bridge": True, "merovingian_heartbeat": True, "desktop": True, "go_interface": True,
+        "native_consumer": {"heartbeat": "stale", "worker_state": None},
+    }
+    monkeypatch.setattr(watchdog_module, "observe", lambda *a, **kw: healthy)
+    def never(*args, **kwargs):
+        pytest.fail("unchanged routine health must not trigger a repair")
+    monkeypatch.setattr(watchdog_module.subprocess, "run", never)
+    monkeypatch.setattr(watchdog_module, "start_go_interface", never)
+    assert watchdog_module.main(["--canonical-root", str(tmp_path), "--quiet"]) == 0
+    receipt = json.loads((tmp_path / "State" / "Health" / "cognigrex_watchdog_receipt.json").read_text())
+    assert receipt["action"] == "observe"
+    assert receipt["after"]["native_consumer"]["heartbeat"] == "stale"
+    assert receipt["native_execution_verified"] is False
