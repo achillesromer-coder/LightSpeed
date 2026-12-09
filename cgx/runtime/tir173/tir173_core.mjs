@@ -92,3 +92,15 @@ export function examineShapeTriad(lines,role){const i=normaliseRole(role)-1;
  return {schema:'cgx.tir173.triad_shape_state/0.2',role:slotName(i+1),lines:Object.fromEntries(THREE_LINES.map((k,j)=>[k,states[j]])),conflict,
   combined_state:conflict?null:states[0],epistemic:'EVIDENCE_MASK_NOT_INCLUDED',automatic_execution:false};
 }
+
+// Compact review projection using the existing ordinal and state codecs.
+// This is a reference, not an executable program or authority token.
+export function projectHybridShorthand(d,c){
+ validateCapsule(d,c);
+ return {schema:'cgx.tir173.hybrid-reference/0.1',id:c.object_ref,tri:c.ordinal_address,geom:c.shape_role,mesh:c.geometry_ref,src:c.source_ref,dict:c.dictionary_source_sha256,basis:c.state.basis,t:c.state.trit,e:c.state.validity,z:'T174',authority:'REVIEW_ONLY',native_admitted:false,execution_performed:false};
+}
+export function verifyHybridShorthand(d,c,r){
+ const expected=projectHybridShorthand(d,c);
+ must(r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).length===Object.keys(expected).length&&Object.keys(expected).every(k=>own(r,k)&&r[k]===expected[k]),'HYBRID_REFERENCE_MISMATCH');
+ return true;
+}
