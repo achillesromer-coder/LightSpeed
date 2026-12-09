@@ -2,6 +2,15 @@
  * This module never performs provider I/O, installation, mutation or publication.
  * The native host must independently check authenticated rights and DBR.
  */
+import { routeFiveTritLOAD } from '../runtime/tir173/tir173_load_bridge.mjs';
+import { REGISTER } from '../runtime/tir173/tir173_five_trit_register.mjs';
+
+const fiveTritEntry = Object.freeze({
+ category:"language", source_key:"five-trit", display:"Five-Trit",
+ source_registry:"cgx/runtime/tir173/tir173_load_bridge.mjs", source_git_blob:"b62146d1e6672ed86c89264025915107e90ef526",
+ admission:"SOURCE_REGISTRY_ONLY", implementation_declared:"OPT_IN_REVIEW",
+ source_target:REGISTER
+});
 export const SCHEMA = "LOAD-ALEXANDRIA-SOURCE-REGISTRY-PROJECTION/0.1";
 const KEY = /^[a-z0-9][a-z0-9_.:/-]{0,199}$/i;
 const SHA = /^[0-9a-f]{40}$/;
@@ -58,16 +67,18 @@ const compact = r => ({
 });
 export function searchLoad(registry,{query="",category=null,domain=null,limit=25}={}){
  validateRegistry(registry);
- if(typeof query!=="string"||query.length>120||!Number.isSafeInteger(limit)||limit<1||limit>100||!(!category||allowedCats.has(category)))throw Error("INVALID_QUERY");
+ if(typeof query!=="string"||query.length>120||!Number.isSafeInteger(limit)||limit<1||limit>100||!(!category||category==="language"||allowedCats.has(category)))throw Error("INVALID_QUERY");
  const term=query.toLocaleLowerCase();
- let matches=registry.records.filter(r=>(!category||r.category===category)&&(!domain||r.owner_domain===domain)&&
+ const pool=category==="language"?[fiveTritEntry]:registry.records;
+ let matches=pool.filter(r=>(!category||r.category===category)&&(!domain||r.owner_domain===domain)&&
   (r.source_key.toLocaleLowerCase().includes(term)||r.display.toLocaleLowerCase().includes(term)));
  return {status:"SOURCE_INDEX_ONLY",total:matches.length,matches:matches.slice(0,limit).map(compact)};
 }
 export function resolveLoad(registry,{category,sourceKey}={}){
  validateRegistry(registry);
- if(!allowedCats.has(category)||!safeTerm(sourceKey))throw Error("INVALID_RESOLVE");
- const exact=registry.records.filter(x=>x.category===category && x.source_key===sourceKey);
+ if((category!=="language"&&!allowedCats.has(category))||!safeTerm(sourceKey))throw Error("INVALID_RESOLVE");
+ const pool=category==="language"?[fiveTritEntry]:registry.records;
+ const exact=pool.filter(x=>x.category===category && x.source_key===sourceKey);
  if(exact.length!==1) return {status:exact.length?"AMBIGUOUS":"NOT_FOUND",count:exact.length};
  const r=exact[0];const conflicts=registry.frontier.filter(f=>f.source_key===r.source_key||
   f.candidate_object_id===r.candidate_object_id && r.candidate_object_id!=null && f.reason==="MULTIPLE_MAPPING_SAME_SEMANTIC_ID");
@@ -95,4 +106,12 @@ export function planScopedLoad(registry,{fileSpace,owner,objectId=null,kind="all
   source_bodies_copied:0,ccc_installed:false,dbr_mutated:false,
   requires:["current accepted object and source-lineage identity","scope owner/ACL/rights","alias collision check",
             "signed host/lease binding","independent DBR and receiver readback"]};
+}
+
+/** LOAD language trial: one named, explicitly selected local review adapter. No provider I/O. */
+export function runLoadLanguageTrial(registry,{ language, instruction }={}) {
+ const match=resolveLoad(registry,{category:"language",sourceKey:language});
+ if(match.status!=="REFERENCE_ONLY"||match.record.source_key!=="five-trit")
+   throw Error("LOAD_LANGUAGE_TRIAL_NOT_AVAILABLE");
+ return routeFiveTritLOAD(instruction);
 }
