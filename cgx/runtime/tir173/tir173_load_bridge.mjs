@@ -26,3 +26,17 @@ export function planExistingLoadTIR(dictionary,capsule,loadPlan){
   source_hydrated:false,source_bytes_transferred:0,native_admitted:false,execution_performed:false,signed_dbr:false,
   claim_boundary:'This is a typed LOAD planning crosswalk. Host must independently verify rights/lease/source checksum/ACL before any source access.'};
 }
+
+// Sparse local semantic requests; no mesh access or hydration authority.
+export function planLoadLoci(dictionary,capsule,loadPlan,loci=[]){
+ const seam=planExistingLoadTIR(dictionary,capsule,loadPlan);
+ if(!Array.isArray(loci)||loci.length>173)throw new TIRError('LOAD_LOCUS_BUDGET');
+ const seen=new Set();
+ const requests=loci.map(l=>{
+  if(!l||!['VERTEX','EDGE','FACE','INTERIOR','OBJECT'].includes(l.kind)||!Number.isInteger(l.index)||l.index<0||l.index>8191||(['INTERIOR','OBJECT'].includes(l.kind)&&l.index!==0)||!Number.isInteger(l.semantic_slot)||l.semantic_slot<1||l.semantic_slot>173)throw new TIRError('LOAD_LOCUS_INVALID');
+  const key=[l.kind,l.index,l.semantic_slot].join(':');
+  if(seen.has(key))throw new TIRError('LOAD_LOCUS_DUPLICATE');seen.add(key);
+  return {kind:l.kind,index:l.index,semantic_slot:l.semantic_slot,state:'REFERENCE_ONLY',value:null};
+ });
+ return {...seam,schema:'cgx.tir173.load-locus-plan/0.1',local_path:[...capsule.local_path],requests,mesh_indices_verified:false,semantic_values_resolved:false,source_hydrated:false};
+}
