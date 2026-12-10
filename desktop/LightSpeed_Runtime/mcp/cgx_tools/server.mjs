@@ -306,6 +306,19 @@ server.registerTool("cgx_tir173_integer_review", {
   return textResult({...result,transport_bytes:bytes.length,source_authenticated:false,authority:"REVIEW_ONLY",canonical_mutation:false});
 });
 
+const tirRoot = "../../../../cgx/runtime/tir173/";
+for (const [name, description, review] of [
+ ["reference", "Project and optionally verify hybrid shorthand", async q => {const m=await import(tirRoot+"tir173_core.mjs"); const reference=m.projectHybridShorthand(q.dictionary,q.capsule); if(q.reference!==undefined)m.verifyHybridShorthand(q.dictionary,q.capsule,q.reference);return {reference, supplied_reference_verified:q.reference!==undefined};}],
+ ["hydration", "Plan existing LOAD hydration without fetching source bytes", async q => {const m=await import(tirRoot+"tir173_load_bridge.mjs");return m.planHybridLoadTIR(q.dictionary,q.capsule,q.reference,q.loadPlan,q.loci);}],
+ ["geometry", "Review integer half-space containment", async q => {const m=await import(tirRoot+"tir173_composition.mjs");return m.reviewConvexContainment(q.dictionary,q.capsule,q.geometry);}],
+ ["transport", "Reconstruct and verify a bounded integer graph packet", async q => {const m=await import(tirRoot+"tir173_composition.mjs");if(typeof q.packet!=="string"||q.packet.length>1400000||!/^[A-Za-z0-9+/]+={0,2}$/.test(q.packet))throw new Error("PACKET_ENCODING");const bytes=Buffer.from(q.packet,"base64");if(bytes.toString("base64")!==q.packet)throw new Error("PACKET_ENCODING");return m.unpackIntegerGraphReview(q.dictionary,q.capsule,bytes);}]
+]) {
+ server.registerTool(`cgx_tir173_${name}_review`,{description:description+"; caller-supplied evidence, review only.",inputSchema:{request_json:z.string().max(262144)},annotations:{...readOnly}},async ({request_json})=>{
+  if(Buffer.byteLength(request_json,"utf8")>262144)throw new Error("TIR173_REQUEST_BUDGET");
+  const result=await review(JSON.parse(request_json));return textResult({result,authority:"REVIEW_ONLY",source_authenticated:false,native_admitted:false,execution_performed:false,canonical_mutation:false});
+ });
+}
+
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
