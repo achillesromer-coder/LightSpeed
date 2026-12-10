@@ -18,7 +18,12 @@
     "open-receipt": "receipts.open",
     "define": "definitions.search",
     "object": "cgx.object_context",
-    "runtime": "runtime.productization"
+    "runtime": "runtime.productization",
+    "tir-reference": "tir173.reference",
+    "tir-hydration": "tir173.hydration",
+    "tir-geometry": "tir173.geometry",
+    "tir-compute": "tir173.compute",
+    "tir-transport": "tir173.transport"
   },
   "profile": {
     "floors": [
@@ -273,6 +278,46 @@
       "kind": "runtime",
       "ro": true,
       "handler": "lightspeed_runtime.corpus_test_orchestrator:plan_cascade"
+    },
+    "tir173.compute": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "Exact bounded integer graph review; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+    },
+    "tir173.geometry": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "Internal loci and geometric composition review; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+    },
+    "tir173.hydration": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "LOAD review planning, no source hydration; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+    },
+    "tir173.reference": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "Hybrid shorthand projection and verification; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+    },
+    "tir173.transport": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "Reversible canonical program reconstruction; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
     }
   },
   "gaps": [

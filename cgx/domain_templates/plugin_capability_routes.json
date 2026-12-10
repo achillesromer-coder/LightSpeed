@@ -531,6 +531,46 @@
         "consequence.preflight"
       ],
       "limitation": "Resolves existing printable/hybrid portfolio records into actor-, horizon-, resource- and evidence-aware build/help views. It does not create new semantic authority, physical readiness, build approval or execution permission."
+    },
+    "tir173.reference": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "Hybrid shorthand projection and verification; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+    },
+    "tir173.hydration": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "LOAD review planning, no source hydration; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+    },
+    "tir173.geometry": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "Internal loci and geometric composition review; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+    },
+    "tir173.compute": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "Exact bounded integer graph review; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+    },
+    "tir173.transport": {
+      "state": "registered_unwrapped",
+      "kind": "library",
+      "ro": true,
+      "source": "cgx/runtime/tir173",
+      "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
+      "limitation": "Reversible canonical program reconstruction; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
     }
   },
   "gaps": [
