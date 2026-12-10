@@ -66,3 +66,12 @@ test('derive candidate half spaces with cyclic vertex links',()=>{
  assert.ok(r.planes.every(p=>m.v.every(v=>p[0]*v[0]+p[1]*v[1]+p[2]*v[2]<=p[3]+r.tolerance)));
  assert.equal(r.source_authenticated,false);
 });
+
+test('frame transform rejects non-collapsing binary64 round-trip loss',()=>{
+ const bounds=[[1,3],[0,1],[0,1]];
+ assert.throws(()=>transformInternalBounds(bounds,{offset:[2**53,0,0]}),{code:'FRAME_ROUND_TRIP_LOSS'});
+ assert.deepEqual(bounds,[[1,3],[0,1],[0,1]]);
+ const representable=[[0,4],[0,1],[0,1]];
+ const exact=transformInternalBounds(representable,{offset:[2**53,0,0]});
+ assert.deepEqual(transformInternalBounds(exact.bounds,exact.inverse).bounds,representable);
+});
