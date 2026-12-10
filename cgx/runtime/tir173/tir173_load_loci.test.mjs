@@ -21,3 +21,21 @@ test('hybrid LOAD seam rejects tampered reference and retains review boundary',(
  for(const delta of [{dict:'b'.repeat(64)},{z:'T173'},{id:'other'},{native_admitted:true}])assert.throws(()=>planHybridLoadTIR(d,c,{...r,...delta},p));
  assert.throws(()=>planHybridLoadTIR(d,c,r,{...p,planned_hydration:'H6'}));
 });
+
+test('LOAD retains declared frame and units without promoting caller hydration or shorthand',()=>{
+ const a=makeCapsule(d,{frame:'local',unit:'m',fine:{level:2,status:'HYDRATED',source_ref:'local:review',value:{unverified:17}}});
+ const b=makeCapsule(d,{frame:'alternate',unit:'mm'});
+ const p={schema:'UNISPACE-CGX-LOAD-LENS-PLAN/0.1',state:'PLAN_ONLY_NOT_HYDRATED',alias:'LOAD.cgx',parent_filespace:'Cognigrex.cgx',object_id:a.object_ref,requested_hydration:'H2',planned_hydration:'H0',offline_degraded:true};
+ for(const k of ['native_admitted','hydrated','execution_performed','public_publish_authorized','canonical_mutation','host_context_readback_authenticated','source_rights_independently_verified','client_scope_independently_authenticated'])p[k]=false;
+ const supplied={...p,source_revision:'caller-claim',shorthand_matches:true};
+ const x=planLoadLoci(d,a,supplied),y=planLoadLoci(d,b,{...p,object_id:b.object_ref});
+ assert.equal(x.identity,y.identity);
+ assert.deepEqual([x.frame,x.unit,y.frame,y.unit],['local','m','alternate','mm']);
+ assert.equal(x.source_revision,null);
+ assert.equal(x.source_revision_verified,false);
+ assert.equal(x.source_equivalence_verified,false);
+ assert.equal(x.source_hydrated,false);
+ assert.equal(x.unknown_detail,true);
+ assert.deepEqual(x.proposed_scales.fine,{level:2,status:'UNRESOLVED',source_ref:null,value:null});
+ assert.equal(JSON.stringify(x).includes('unverified'),false);
+});

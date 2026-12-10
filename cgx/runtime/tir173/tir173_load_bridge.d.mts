@@ -10,6 +10,7 @@ export interface ExistingLoadReviewPlan {
 export declare function planExistingLoadTIR(dictionary:ShapeDictionary,capsule:ShapeCapsule,plan:ExistingLoadReviewPlan):{
  schema:typeof LOAD_SEAM_SCHEMA;identity:string;parent:string;resolver_alias:string;grammar:string;shape_role:string;geometry_ref:string;
  ordinal_address:string;source_dictionary_sha256:string;requested_level:string;planned_level:string;source_layer:string;
+ frame:string;unit:string;source_revision:null;source_revision_verified:false;source_equivalence_verified:false;unknown_detail:true;
  source_ref:string;source_hydrated:false;source_bytes_transferred:0;native_admitted:false;execution_performed:false;signed_dbr:false;
  claim_boundary:string;[key:string]:unknown;
 };
