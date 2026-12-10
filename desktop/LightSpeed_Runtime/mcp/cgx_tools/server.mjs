@@ -293,6 +293,19 @@ server.registerTool("cgx_run_local_work", {
   await runBridge("local_run", args, 300000)
 ));
 
+server.registerTool("cgx_tir173_integer_review", {
+  description: "Review a bounded integer graph against caller-supplied TIR173 dictionary and capsule. No source authentication, native admission or canonical mutation.",
+  inputSchema: { request_json: z.string().max(262144) },
+  annotations: { title: "TIR173 Integer Review", ...readOnly },
+}, async ({request_json}) => {
+  if (Buffer.byteLength(request_json, "utf8") > 262144) throw new Error("TIR173_REQUEST_BUDGET");
+  const {dictionary,capsule,graph} = JSON.parse(request_json);
+  const {packIntegerGraphReview,unpackIntegerGraphReview} = await import("../../../../cgx/runtime/tir173/tir173_composition.mjs");
+  const bytes = packIntegerGraphReview(dictionary,capsule,graph);
+  const result = unpackIntegerGraphReview(dictionary,capsule,bytes);
+  return textResult({...result,transport_bytes:bytes.length,source_authenticated:false,authority:"REVIEW_ONLY",canonical_mutation:false});
+});
+
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);

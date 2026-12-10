@@ -30,6 +30,7 @@ await client.connect(transport);
 const listed = await client.listTools();
 const names = listed.tools.map(tool => tool.name).sort();
 const expected = [
+  "cgx_tir173_integer_review",
   "cgx_bridge_health",
   "cgx_consequence_preflight",
   "cgx_freecad_bom",
