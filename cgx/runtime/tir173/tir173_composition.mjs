@@ -116,11 +116,18 @@ export function transformInternalBounds(bounds,{axes=[0,1,2],scale=[1,1,1],offse
  must(Array.isArray(axes)&&axes.length===3&&new Set(axes).size===3&&axes.every(i=>Number.isInteger(i)&&i>=0&&i<3),'FRAME_AXES');
  must(Array.isArray(scale)&&scale.length===3&&scale.every(s=>Number.isFinite(s)&&s!==0&&Number.isFinite(1/s)),'FRAME_SCALE');
  must(Array.isArray(offset)&&offset.length===3&&offset.every(Number.isFinite),'FRAME_OFFSET');
- const mapped=axes.map((a,i)=>bounds[a].map(x=>x*scale[i]+offset[i]).sort((x,y)=>x-y));
+ const apply=(input,t)=>t.axes.map((a,i)=>input[a].map(x=>x*t.scale[i]+t.offset[i]).sort((x,y)=>x-y));
+ const forward={axes,scale,offset};
+ const mapped=apply(bounds,forward);
  must(mapped.every(p=>p.every(Number.isFinite)&&p[0]<p[1]),'FRAME_NUMERIC_LOSS');
  const inverseAxes=[0,1,2].map(i=>axes.indexOf(i));
  const inverse={axes:inverseAxes,scale:inverseAxes.map(i=>1/scale[i]),offset:inverseAxes.map(i=>-offset[i]/scale[i])};
  must(inverse.offset.every(Number.isFinite),'FRAME_INVERSE_OVERFLOW');
+ // Check the actual binary64 operations used in both directions, not a tolerance.
+ // This proves endpoint readback for these bounds, not exact interior geometry.
+ const same=(left,right)=>left.every((p,i)=>p.every((x,j)=>x===right[i][j]));
+ const recovered=apply(mapped,inverse);
+ must(same(recovered,bounds)&&same(apply(recovered,forward),mapped),'FRAME_ROUND_TRIP_LOSS');
  return {bounds:mapped,inverse,profile:'AXIS_PERMUTATION_SCALE_TRANSLATION',archetype_containment_verified:false};
 }
 

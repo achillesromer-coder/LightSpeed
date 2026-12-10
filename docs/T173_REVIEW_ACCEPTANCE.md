@@ -8,6 +8,11 @@ The T173 review branch adds internal loci, a bounded LOAD planning path and abst
 - Run the T173 Node test suites against an isolated copy with the committed fixture dependencies. Record the candidate commit, command and results separately from installed-package identity.
 - Check unchanged siblings, explicit unresolved inputs, reserved markers and the read-only effect boundary.
 
+## Numeric and reference controls
+
+- The binary64 frame transform verifies exact endpoint readback for the supplied bounds. Reject lost endpoints rather than silently widening a box. This check does not establish exact interior coordinates or topology preservation.
+- A matching hybrid shorthand is a review reference only. It can match across different frames and units. LOAD equivalence requires the immutable object revision, explicit frame and unit, and independently verified hydration/source evidence; shorthand does not replace any of those checks.
+
 ## Verify the installed workflow separately
 
 - Record the installed Companion revision and verify the exact local carrier before opening its top-down view. The right-click tools remain separate entry points.

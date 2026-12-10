@@ -2,6 +2,10 @@
  * The adapter never consumes caller 'rights cleared' as native authority. */
 import {validateCapsule,validateDictionary,TIRError} from './tir173_core.mjs';
 export const LOAD_SEAM_SCHEMA='cgx.tir173.existing-load-seam/0.1';
+// An R0 plan can carry scale requests, but no unverified payload or locator.
+const reviewScale=lens=>lens===null?null:{
+ level:lens.level,status:lens.status==='HYDRATED'?'UNRESOLVED':lens.status,source_ref:null,value:null
+};
 export function planExistingLoadTIR(dictionary,capsule,loadPlan){
  validateDictionary(dictionary);validateCapsule(dictionary,capsule);
  if(!loadPlan||loadPlan.schema!=='UNISPACE-CGX-LOAD-LENS-PLAN/0.1'||loadPlan.state!=='PLAN_ONLY_NOT_HYDRATED'||loadPlan.alias!=='LOAD.cgx'||
@@ -22,7 +26,8 @@ export function planExistingLoadTIR(dictionary,capsule,loadPlan){
   grammar:capsule.schema,shape_role:capsule.shape_role,geometry_ref:capsule.geometry_ref,ordinal_address:capsule.ordinal_address,
   source_dictionary_sha256:dictionary.source_sha256,requested_level:loadPlan.requested_hydration,planned_level:loadPlan.planned_hydration,
   source_layer:'R0_REVIEW_PLAN',source_ref:capsule.source_ref,
-  proposed_scales:capsule.scale_lenses,unknown_detail:capsule.scale_lenses?.fine?.status!=='HYDRATED',
+  frame:capsule.frame,unit:capsule.unit,source_revision:null,source_revision_verified:false,source_equivalence_verified:false,
+  proposed_scales:{coarse:reviewScale(capsule.scale_lenses.coarse),fine:reviewScale(capsule.scale_lenses.fine)},unknown_detail:true,
   source_hydrated:false,source_bytes_transferred:0,native_admitted:false,execution_performed:false,signed_dbr:false,
   claim_boundary:'This is a typed LOAD planning crosswalk. Host must independently verify rights/lease/source checksum/ACL before any source access.'};
 }

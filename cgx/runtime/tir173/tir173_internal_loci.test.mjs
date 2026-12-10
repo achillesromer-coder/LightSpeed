@@ -36,6 +36,15 @@ test('box-preserving frame transform and inverse',()=>{
  for(const t of [{axes:[0,0,2]},{scale:[0,1,1]},{offset:[Infinity,0,0]},{scale:[1e308,1,1]}])assert.throws(()=>transformInternalBounds(bounds,t));
 });
 
+test('frame transform rejects non-collapsing binary64 round-trip loss',()=>{
+ const bounds=[[1,3],[0,1],[0,1]];
+ assert.throws(()=>transformInternalBounds(bounds,{offset:[2**53,0,0]}),{code:'FRAME_ROUND_TRIP_LOSS'});
+ assert.deepEqual(bounds,[[1,3],[0,1],[0,1]]);
+ const representable=[[0,4],[0,1],[0,1]];
+ const exact=transformInternalBounds(representable,{offset:[2**53,0,0]});
+ assert.deepEqual(transformInternalBounds(exact.bounds,exact.inverse).bounds,representable);
+});
+
 test('exact convex half-space containment rejects points inside box but outside tetrahedron',()=>{
  const c=makeCapsule(d),planes=[[-1,0,0,0],[0,-1,0,0],[0,0,-1,0],[1,1,1,10]];
  const r=reviewConvexContainment(d,c,{planes,vertices:[[1,2,3],[0,0,10]]});
