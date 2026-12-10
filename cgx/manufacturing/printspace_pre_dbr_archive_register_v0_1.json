@@ -583,16 +583,40 @@
       "classification": "EVIDENCE_ACTIVE",
       "disposition": "RETAIN_EVIDENCE",
       "path": "apps/lightspeed-go/src/printspaceCgxHostR0Bridge.mjs",
-      "git_blob_sha1": "47dffb311400888c03f432c75b95c703a92392c3",
-      "reason": "Uses existing UniSpace HostObjectContextGate and LoadLibraryLensPlan; no source hydration, permission or DBR grant"
+      "git_blob_sha1": "3e685b4e0c548ac7fabfa292ab7ac7b67ac9bd47",
+      "reason": "Uses existing UniSpace HostObjectContextGate and LoadLibraryLensPlan; no source hydration, permission or DBR grant",
+      "source_revision_lineage": {
+        "schema": "CGX-PROTECTED-SOURCE-SUCCESSOR/1",
+        "previous_git_blob_sha1": "47dffb311400888c03f432c75b95c703a92392c3",
+        "previous_sha256": "280a3e2ef9154d8cc624b356fe442ebe6656d9a3aae20bf828b6d800a17c7be2",
+        "current_git_blob_sha1": "3e685b4e0c548ac7fabfa292ab7ac7b67ac9bd47",
+        "current_sha256": "032265d8244b089e7d0b3ed832aadc43d76d5f0fa18747ff23c42cbf17c2cd08",
+        "observed_main_commit": "2988693ff5954ad32cc055bd651a50bbbad14dd8",
+        "classification": "SOURCE_REVISION_RECONCILED_REVIEW_ONLY",
+        "byte_identity": false,
+        "archive_authorised": false,
+        "native_admitted": false
+      }
     },
     {
       "id": "PC01-PROT-053",
       "classification": "EVIDENCE_ACTIVE",
       "disposition": "RETAIN_EVIDENCE",
       "path": "apps/lightspeed-go/src/printspaceCgxHostR0Bridge.test.mjs",
-      "git_blob_sha1": "fb58bc411b40722104a81811145a42c7a9d74680",
-      "reason": "Node interop and negative source/rights/collision tests with synthetic host responses only"
+      "git_blob_sha1": "fa70cc45c5019d89cd67cf99930b3aabe99ff588",
+      "reason": "Node interop and negative source/rights/collision tests with synthetic host responses only",
+      "source_revision_lineage": {
+        "schema": "CGX-PROTECTED-SOURCE-SUCCESSOR/1",
+        "previous_git_blob_sha1": "fb58bc411b40722104a81811145a42c7a9d74680",
+        "previous_sha256": "733f567e2c37800341d5770bbedaf32412efce0f32a0fa238c45a8f02e60deca",
+        "current_git_blob_sha1": "fa70cc45c5019d89cd67cf99930b3aabe99ff588",
+        "current_sha256": "83cce2fae94daac5d21f72c0b66065e6d77fca1a42df8bf54e227aa7793f2fd3",
+        "observed_main_commit": "2988693ff5954ad32cc055bd651a50bbbad14dd8",
+        "classification": "SOURCE_REVISION_RECONCILED_REVIEW_ONLY",
+        "byte_identity": false,
+        "archive_authorised": false,
+        "native_admitted": false
+      }
     },
     {
       "id": "PC01-PROT-054",
@@ -632,16 +656,40 @@
       "classification": "EVIDENCE_ACTIVE",
       "disposition": "RETAIN_EVIDENCE",
       "path": "apps/lightspeed-go/src/printspaceR0SignedEvidence.mjs",
-      "git_blob_sha1": "6dacc7d85f30cadc1a32736313d2c9e995166bd6",
-      "reason": "Read-only Ed25519 registry/rights/host three-role R0 verifier with externally pinned public key fingerprints, nonce/expiry/revocation and explicit no-native authority"
+      "git_blob_sha1": "511837d780a7080e5050eac239f5d7ee8be924b5",
+      "reason": "Read-only Ed25519 registry/rights/host three-role R0 verifier with externally pinned public key fingerprints, nonce/expiry/revocation and explicit no-native authority",
+      "source_revision_lineage": {
+        "schema": "CGX-PROTECTED-SOURCE-SUCCESSOR/1",
+        "previous_git_blob_sha1": "6dacc7d85f30cadc1a32736313d2c9e995166bd6",
+        "previous_sha256": "4d9a789991f7311db732bd2fda7fcfe697069c97a70ccd43b05eea2888ee3ec1",
+        "current_git_blob_sha1": "511837d780a7080e5050eac239f5d7ee8be924b5",
+        "current_sha256": "da808405eafcb1e20ed86aa62c259283a06aac1eb76e77841c05424059934850",
+        "observed_main_commit": "2988693ff5954ad32cc055bd651a50bbbad14dd8",
+        "classification": "SOURCE_REVISION_RECONCILED_REVIEW_ONLY",
+        "byte_identity": false,
+        "archive_authorised": false,
+        "native_admitted": false
+      }
     },
     {
       "id": "PC01-PROT-059",
       "classification": "EVIDENCE_ACTIVE",
       "disposition": "RETAIN_EVIDENCE",
       "path": "apps/lightspeed-go/src/printspaceR0SignedEvidence.test.mjs",
-      "git_blob_sha1": "0001f5e875a8b038c34183cfe2b4ea1b94968ac7",
-      "reason": "In-memory synthetic 3-role cryptographic source/identity/rights hold and negative replay/tamper tests; no owner private keys"
+      "git_blob_sha1": "e47f6dd5957bd3ec79454f7a0cc77a913e938e9e",
+      "reason": "In-memory synthetic 3-role cryptographic source/identity/rights hold and negative replay/tamper tests; no owner private keys",
+      "source_revision_lineage": {
+        "schema": "CGX-PROTECTED-SOURCE-SUCCESSOR/1",
+        "previous_git_blob_sha1": "0001f5e875a8b038c34183cfe2b4ea1b94968ac7",
+        "previous_sha256": "eb748f7eb100ad1ad827c55e96fc48ca87fc04e824580eea2cc4d07f54546256",
+        "current_git_blob_sha1": "e47f6dd5957bd3ec79454f7a0cc77a913e938e9e",
+        "current_sha256": "2f29aaf0085c7d64971a11ae7cf866fa51eb6d57dc8be2ae4db75969516dad2e",
+        "observed_main_commit": "2988693ff5954ad32cc055bd651a50bbbad14dd8",
+        "classification": "SOURCE_REVISION_RECONCILED_REVIEW_ONLY",
+        "byte_identity": false,
+        "archive_authorised": false,
+        "native_admitted": false
+      }
     },
     {
       "id": "PC01-PROT-060",
@@ -673,8 +721,20 @@
       "classification": "EVIDENCE_ACTIVE",
       "disposition": "RETAIN_EVIDENCE",
       "path": "apps/lightspeed-go/src/printspaceR0BatchSweep.test.mjs",
-      "git_blob_sha1": "fd5f19255a6c4c2e716cdf11e6ea8df1f4517c0d",
-      "reason": "256-case signed positive/negative sweep and 512-case duplicate-challenge failure, cryptographic root/identity/clock checks and input back-down tests"
+      "git_blob_sha1": "4917807330dd2429c895dd329fac020ff16e44c8",
+      "reason": "256-case signed positive/negative sweep and 512-case duplicate-challenge failure, cryptographic root/identity/clock checks and input back-down tests",
+      "source_revision_lineage": {
+        "schema": "CGX-PROTECTED-SOURCE-SUCCESSOR/1",
+        "previous_git_blob_sha1": "fd5f19255a6c4c2e716cdf11e6ea8df1f4517c0d",
+        "previous_sha256": "28b3f923140281dcdb6dee52180c6766c79938e281f1c419f307aa5fc5e61af8",
+        "current_git_blob_sha1": "4917807330dd2429c895dd329fac020ff16e44c8",
+        "current_sha256": "153c75ed26f7b5ac8b561b2bb2272b42f7b1f4e1d672f91988b65a37405245e1",
+        "observed_main_commit": "2988693ff5954ad32cc055bd651a50bbbad14dd8",
+        "classification": "SOURCE_REVISION_RECONCILED_REVIEW_ONLY",
+        "byte_identity": false,
+        "archive_authorised": false,
+        "native_admitted": false
+      }
     },
     {
       "id": "PC01-PROT-064",
@@ -714,8 +774,20 @@
       "classification": "EVIDENCE_ACTIVE",
       "disposition": "RETAIN_EVIDENCE",
       "path": "apps/lightspeed-go/src/printspaceR0AtomicReview.test.mjs",
-      "git_blob_sha1": "6d238bd3828101ffaba76deeab677365e4ad9b3e",
-      "reason": "Real Ed25519 synthetic signatures; host SQLite worker concurrency, cross-product duplicates, restart and unavailable-ledger negative tests"
+      "git_blob_sha1": "b9435920bd21a87d7a91ced5009e4c29428794a3",
+      "reason": "Real Ed25519 synthetic signatures; host SQLite worker concurrency, cross-product duplicates, restart and unavailable-ledger negative tests",
+      "source_revision_lineage": {
+        "schema": "CGX-PROTECTED-SOURCE-SUCCESSOR/1",
+        "previous_git_blob_sha1": "6d238bd3828101ffaba76deeab677365e4ad9b3e",
+        "previous_sha256": "73d21aee39919615e5c089e4819f6f0a85239e78deb44486313611bdedf827d0",
+        "current_git_blob_sha1": "b9435920bd21a87d7a91ced5009e4c29428794a3",
+        "current_sha256": "0aa3f6017141a699882f778b4a9578b0bd48475acd8693a02c19bc731ebbdcc1",
+        "observed_main_commit": "2988693ff5954ad32cc055bd651a50bbbad14dd8",
+        "classification": "SOURCE_REVISION_RECONCILED_REVIEW_ONLY",
+        "byte_identity": false,
+        "archive_authorised": false,
+        "native_admitted": false
+      }
     },
     {
       "id": "PC01-PROT-069",
@@ -797,8 +869,20 @@
       "classification": "EVIDENCE_ACTIVE",
       "disposition": "RETAIN_EVIDENCE",
       "path": "cgx/manufacturing/__init__.py",
-      "git_blob_sha1": "5708a2262cfd10da2a590171808eee20ec990100",
-      "reason": "Existing manufacturing public facade exposes source-replayed shared facet and reverse auditor"
+      "git_blob_sha1": "9fa4e079b95c64f5e94687f9f80f34b9f7ba6bb4",
+      "reason": "Existing manufacturing public facade exposes source-replayed shared facet and reverse auditor",
+      "source_revision_lineage": {
+        "schema": "CGX-PROTECTED-SOURCE-SUCCESSOR/1",
+        "previous_git_blob_sha1": "5708a2262cfd10da2a590171808eee20ec990100",
+        "previous_sha256": "86a90a32696116674d67222917198968fc6805b6e38551174a5e5581051b30e3",
+        "current_git_blob_sha1": "9fa4e079b95c64f5e94687f9f80f34b9f7ba6bb4",
+        "current_sha256": "def2ed041f758e930ea57e273c672c0a3f719e8dcbd5b8072f0f5aa9a49c9469",
+        "observed_main_commit": "2988693ff5954ad32cc055bd651a50bbbad14dd8",
+        "classification": "SOURCE_REVISION_RECONCILED_REVIEW_ONLY",
+        "byte_identity": false,
+        "archive_authorised": false,
+        "native_admitted": false
+      }
     },
     {
       "id": "PC01-PROT-079",
