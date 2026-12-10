@@ -315,7 +315,10 @@
       "ro": true,
       "source": "cgx/runtime/tir173",
       "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
-      "limitation": "Exact bounded integer graph review; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+      "limitation": "Exact bounded integer graph review; REVIEW_ONLY; local MCP review adapter verified; generic registry dispatch, production deployment, native admission and execution authorization not verified.",
+      "mcp_tool": "cgx_tir173_integer_review",
+      "mcp_qualification": "LOCAL_STDIO_VERIFIED",
+      "mcp_source_commit": "1d10f0a2d300dfe5d7aa2bd11f797845072caa6f"
     },
     "tir173.geometry": {
       "state": "registered_unwrapped",
@@ -323,7 +326,10 @@
       "ro": true,
       "source": "cgx/runtime/tir173",
       "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
-      "limitation": "Internal loci and geometric composition review; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+      "limitation": "Internal loci and geometric composition review; REVIEW_ONLY; local MCP review adapter verified; generic registry dispatch, production deployment, native admission and execution authorization not verified.",
+      "mcp_tool": "cgx_tir173_geometry_review",
+      "mcp_qualification": "LOCAL_STDIO_VERIFIED",
+      "mcp_source_commit": "1d10f0a2d300dfe5d7aa2bd11f797845072caa6f"
     },
     "tir173.hydration": {
       "state": "registered_unwrapped",
@@ -331,7 +337,10 @@
       "ro": true,
       "source": "cgx/runtime/tir173",
       "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
-      "limitation": "LOAD review planning, no source hydration; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+      "limitation": "LOAD review planning, no source hydration; REVIEW_ONLY; local MCP review adapter verified; generic registry dispatch, production deployment, native admission and execution authorization not verified.",
+      "mcp_tool": "cgx_tir173_hydration_review",
+      "mcp_qualification": "LOCAL_STDIO_VERIFIED",
+      "mcp_source_commit": "1d10f0a2d300dfe5d7aa2bd11f797845072caa6f"
     },
     "tir173.reference": {
       "state": "registered_unwrapped",
@@ -339,7 +348,10 @@
       "ro": true,
       "source": "cgx/runtime/tir173",
       "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
-      "limitation": "Hybrid shorthand projection and verification; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+      "limitation": "Hybrid shorthand projection and verification; REVIEW_ONLY; local MCP review adapter verified; generic registry dispatch, production deployment, native admission and execution authorization not verified.",
+      "mcp_tool": "cgx_tir173_reference_review",
+      "mcp_qualification": "LOCAL_STDIO_VERIFIED",
+      "mcp_source_commit": "1d10f0a2d300dfe5d7aa2bd11f797845072caa6f"
     },
     "tir173.transport": {
       "state": "registered_unwrapped",
@@ -347,7 +359,10 @@
       "ro": true,
       "source": "cgx/runtime/tir173",
       "source_commit": "88d7945de9bea31e2364b52e256f6521026c046b",
-      "limitation": "Reversible canonical program reconstruction; REVIEW_ONLY; no runtime adapter, native admission or execution authorization."
+      "limitation": "Reversible canonical program reconstruction; REVIEW_ONLY; local MCP review adapter verified; generic registry dispatch, production deployment, native admission and execution authorization not verified.",
+      "mcp_tool": "cgx_tir173_transport_review",
+      "mcp_qualification": "LOCAL_STDIO_VERIFIED",
+      "mcp_source_commit": "1d10f0a2d300dfe5d7aa2bd11f797845072caa6f"
     }
   },
   "gaps": [
