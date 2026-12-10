@@ -1,4 +1,5 @@
 import "./osShell.css";
+import { mountAdaptiveWorkspace } from "./adaptiveWorkspace";
 import "./cgxGeneratedGui.css";
 import "./cgxImmersiveHomebase.css";
 import { mountCgxImmersiveHomebase } from "./cgxImmersiveHomebase";
@@ -472,6 +473,7 @@ const installShell = (): void => {
   document.body.prepend(makeAgentRail());
   shell.prepend(makeWorkflow());
   shell.prepend(makeStatusStrip());
+  mountAdaptiveWorkspace(shell, setActiveView);
   document.body.append(makePalette());
 
   // Mount the existing source-qualified .cgx Interface Studio projection inside
