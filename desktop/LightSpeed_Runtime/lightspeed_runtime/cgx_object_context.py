@@ -167,7 +167,21 @@ def _resolve_context_documents(query,domain,lineage,manifest,identities,*,exact_
             continue
         asset = assets[str(record["twin_id"])]
         aliases = _record_aliases(record, asset)
-        exact_score, overlap_score = _score(query, aliases)
+        if exact_twin or direct:
+            exact_score, overlap_score = 1000, 0
+        elif re.fullmatch(r"(?:cgx:[^\s]+|[A-Z]{1,8}-\d+(?:-[A-Z0-9]+)*)", query, re.IGNORECASE):
+            binding = record.get("operations_binding") or {}
+            registered_ids = (
+                record.get("twin_id"), record.get("semantic_object_id"), asset.get("asset_id"),
+                binding.get("current_object_id"), binding.get("object_id"),
+                *(binding.get("lineage_object_ids") or ()),
+            )
+            if not any(isinstance(value, str) and value.casefold() == query.casefold()
+                       for value in registered_ids):
+                continue
+            exact_score, overlap_score = 1000, 0
+        else:
+            exact_score, overlap_score = _score(query, aliases)
         if exact_score or overlap_score:
             candidates.append({
                 "record": record,
