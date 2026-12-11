@@ -2,6 +2,7 @@
 import { makeCapsule,pack173,packThreeLines,hex,reconcileThreeVoices,validateDictionary, type ShapeDictionary,type Trit } from '../../../cgx/runtime/tir173/tir173_core.mjs';
 import { projectSynchronized } from '../../../cgx/runtime/tir173/tir173_composition.mjs';
 import { projectGuiosContext } from '../../../cgx/runtime/tir173/tir173_context.mjs';
+import { projectTypedSymbol, type TypedGeometryRole } from '../../../cgx/runtime/tir173/tir173_typed_projection.mjs';
 import { bindTirIntentToExistingPlans } from '../../../cgx/runtime/tir173/tir173_intent_binding.mjs';
 import { projectUniSpaceLoadLens } from './cgxLoadLibraryLensPlan.mjs';
 import loadActivation from '../../../cgx/load_minimum/activation_contract.json';
@@ -45,6 +46,12 @@ export function publicTirComponentEvidenceState() {
   execution_performed:false,
  } as const;
 }
+// Selected public geometry can describe its own role word, but cannot claim a
+// DataSpace revision, a receipt, signed admission, or an executable component.
+export function publicTirTypedRole(role:string):TypedGeometryRole {
+ return projectTypedSymbol({kind:'geometry-role',value:role});
+}
+
 export async function mountTir173PublicPreview(root:PreviewRoot):Promise<void>{
  const d=await publicTirDictionary();
  const atlasDigest=await sourceDigest(componentAtlasRaw);
@@ -80,7 +87,7 @@ export async function mountTir173PublicPreview(root:PreviewRoot):Promise<void>{
  <pre id="tir-neo-machine" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto"></pre>
  <p class="muted">The shape remains identical across lenses. The three state lines can disagree without being collapsed to neutral. LOAD and LOAD.Lite share the existing resolver; this public role lens requests review planning; without authenticated object context the existing planner holds it.</p>
  <div class="route-preview" id="tir-context" aria-live="polite"></div>
- <div class="route-preview" id="tir-display"></div><div class="actions"><button type="button" id="tir-export">Export synchronized review context</button></div>
+ <div class="route-preview" id="tir-display"></div><p class="muted" id="tir-typed-language" aria-live="polite"></p><div class="actions"><button type="button" id="tir-export">Export synchronized review context</button></div>
  <pre id="tir-machine" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;border:1px solid #33435c;border-radius:8px;padding:12px"></pre>
  <p class="boundary">No public source access, minting, model execution, signed DBR, or canonical mutation is performed.</p></article>`;
  const choose=el<HTMLSelectElement>(root,'tir-role'),other=el<HTMLSelectElement>(root,'tir-second'),states=el<HTMLSelectElement>(root,'tir-state');
@@ -92,7 +99,7 @@ export async function mountTir173PublicPreview(root:PreviewRoot):Promise<void>{
  const neoCase=el<HTMLSelectElement>(root,'tir-neo-case');
  for(const rule of listAtlasInteractions(componentAtlas,{limit:75})){const option=document.createElement('option');option.value=rule.id;option.textContent=`${rule.id} • ${rule.source_family} → ${rule.target_family} (${rule.interaction})`;ruleSelect.append(option);}
  const opts=d.roles.map((s,i)=>`<option value="${i+1}">${s.role} • ${s.name}</option>`).join('');
- choose.innerHTML=opts;other.innerHTML=opts;other.value='2';let last=null as {capsule:ReturnType<typeof makeCapsule>;lens:ReturnType<typeof projectGuiosContext>;triad:ReturnType<typeof reconcileThreeVoices>;load_review_plan:ReturnType<typeof requestPublicTirLoad>;physical_interaction_review:ReturnType<typeof planAtlasInteraction>;intent_binding_review:ReturnType<typeof bindTirIntentToExistingPlans>;component_evidence:ReturnType<typeof publicTirComponentEvidenceState>}|null;
+ choose.innerHTML=opts;other.innerHTML=opts;other.value='2';let last=null as {capsule:ReturnType<typeof makeCapsule>;lens:ReturnType<typeof projectGuiosContext>;triad:ReturnType<typeof reconcileThreeVoices>;load_review_plan:ReturnType<typeof requestPublicTirLoad>;physical_interaction_review:ReturnType<typeof planAtlasInteraction>;intent_binding_review:ReturnType<typeof bindTirIntentToExistingPlans>;component_evidence:ReturnType<typeof publicTirComponentEvidenceState>;typed_language:TypedGeometryRole}|null;
  let localReview:ReturnType<typeof reviewLocalNeoBatch>|null=null;
  let localFileSha:string|null=null;
  let localSelection=0;
@@ -163,13 +170,15 @@ export async function mountTir173PublicPreview(root:PreviewRoot):Promise<void>{
    const intentBinding=bindTirIntentToExistingPlans(d,cap,lens.context,{command:intentInput.value,
     loadPlan:null,atlas:componentAtlas,atlasSelection:{rule_id:ruleSelect.value,source_sha256:atlasDigest}});
    const componentEvidence=publicTirComponentEvidenceState();
-   last={capsule:cap,lens,triad:voices,load_review_plan:load,physical_interaction_review:physical,intent_binding_review:intentBinding,component_evidence:componentEvidence};
+   const typedLanguage=publicTirTypedRole(cap.shape_role);
+   last={capsule:cap,lens,triad:voices,load_review_plan:load,physical_interaction_review:physical,intent_binding_review:intentBinding,component_evidence:componentEvidence,typed_language:typedLanguage};
    el(root,'tir-display').textContent=`Selected ${cap.shape_role} | reference mesh ${String(cap.geometry_ref)} | binary state ${hex(pack173(st)).slice(0,18)}… | three lanes ${packedTriad.length}B | ${voices.conflict?'VOICE CONFLICT':'voices compatible'} | ${voices.epistemic} | LOAD ${h} ${load.planner_result.state} (${load.planner_result.hold_code ?? 'review only'})`;
+   el(root,'tir-typed-language').textContent=`Atlas display word ${typedLanguage.atlas_display_word} | typed geometry role word ${typedLanguage.geometry_wire} | object path ${cap.ordinal_address} | review only; no execution`;
    el(root,'tir-intent-human').textContent=`${intentBinding.human.summary} | ${intentBinding.human.interpretation} | Requires: ${intentBinding.human.missing_inputs.join(', ')||'independent evidence and authority'} | ${intentBinding.machine.status}`;
    el(root,'tir-interaction-review').textContent=`${physical.human.title} | ${physical.human.summary} | ${physical.human.interpretation} | Requires: ${physical.required_variables.geometry.concat(physical.required_variables.state).join(', ')||'defined source parameters'} | Test: ${physical.human.next_test} | ${physical.human.boundary}`;
    el(root,'tir-context').textContent=`${lens.human.description} Apparent scale ${lens.human.view_scale}. Identity unchanged; relation not established. Void/fine detail remain explicit.`;
-   el(root,'tir-machine').textContent=JSON.stringify({capsule:cap,environment_lens:lens.context,human:lens.human,machine:p.machine,triad:voices,load_review_plan:load,physical_interaction_review:physical,intent_binding_review:intentBinding,component_evidence:componentEvidence,negative_space:p.negative_space,binary_transport:p.transport},null,2);
-  }catch(error){last=null;el(root,'tir-display').textContent=error instanceof Error?error.message:'Invalid TIR input';el(root,'tir-interaction-review').textContent='Interaction plan unavailable';el(root,'tir-intent-human').textContent='Shorthand review unavailable';el(root,'tir-context').textContent='Context unavailable';el(root,'tir-machine').textContent='';}
+   el(root,'tir-machine').textContent=JSON.stringify({capsule:cap,environment_lens:lens.context,human:lens.human,machine:p.machine,triad:voices,load_review_plan:load,physical_interaction_review:physical,intent_binding_review:intentBinding,component_evidence:componentEvidence,typed_language:typedLanguage,negative_space:p.negative_space,binary_transport:p.transport},null,2);
+  }catch(error){last=null;el(root,'tir-typed-language').textContent='Typed language unavailable';el(root,'tir-display').textContent=error instanceof Error?error.message:'Invalid TIR input';el(root,'tir-interaction-review').textContent='Interaction plan unavailable';el(root,'tir-intent-human').textContent='Shorthand review unavailable';el(root,'tir-context').textContent='Context unavailable';el(root,'tir-machine').textContent='';}
  };
  for(const x of [other,states,environment,spatial,perspective,scale,intuitive,deliberative,hydration,ruleSelect])x.addEventListener('change',display);
  choose.addEventListener('change',()=>{intentInput.value='SELECT T173:'+choose.value.padStart(3,'0');display();});

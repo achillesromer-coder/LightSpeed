@@ -2,7 +2,7 @@ import {test} from 'vitest';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {publicTirDictionary,publicTirComponentEvidenceState,requestPublicTirLoad} from './tir173PublicPreview';
+import {publicTirDictionary,publicTirComponentEvidenceState,publicTirTypedRole,requestPublicTirLoad} from './tir173PublicPreview';
 const source=readFileSync(new URL('../../../docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/geometry_language/T173_NEO_ROLE_PROJECTION.review.json',import.meta.url));
 test('public dictionary binds exact source bytes, not reserialized JSON',async()=>{
  const d=await publicTirDictionary();assert.equal(d.source_sha256,createHash('sha256').update(source).digest('hex'));
@@ -59,4 +59,18 @@ test('public component evidence export contains only the review hold',()=>{
   status:'AUTHORISED_EVIDENCE_REVIEW_REQUIRED',source_hydrated:false,
   physical_state:'UNVERIFIED',native_admitted:false,execution_performed:false,
  });
+});
+
+test('the existing Objects inspector presents the role word separately from the display word and full path',()=>{
+ const role=publicTirTypedRole('T173:001');
+ assert.deepEqual(role,{kind:'geometry-role',role:'T173:001',atlas_display_word:'00001',geometry_wire:'00000',authority:'REVIEW_ONLY',executable:false});
+ assert.equal(publicTirTypedRole('T173:173').geometry_wire,'20101');
+ assert.throws(()=>publicTirTypedRole('T173:174'));
+ assert.throws(()=>publicTirTypedRole('00001'));
+ const ui=readFileSync(new URL('./tir173PublicPreview.ts',import.meta.url),'utf8');
+ assert.equal((ui.match(/id="tir-typed-language"/g)||[]).length,1);
+ assert.match(ui,/const typedLanguage=publicTirTypedRole\(cap\.shape_role\)/);
+ assert.match(ui,/object path \$\{cap\.ordinal_address\}/);
+ assert.equal((ui.match(/typed_language:typedLanguage/g)||[]).length,2);
+ assert.doesNotMatch(ui,/describeCutoverBinding\(/);
 });
