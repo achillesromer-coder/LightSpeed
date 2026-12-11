@@ -2,7 +2,8 @@ import {test} from 'vitest';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {publicTirDictionary,publicTirComponentEvidenceState,publicTirTypedRole,requestPublicTirLoad} from './tir173PublicPreview';
+import {makeCapsule} from '../../../cgx/runtime/tir173/tir173_core.mjs';
+import {publicTirDictionary,publicTirComponentEvidenceState,publicTirTypedRole,requestPublicTirLoad,verifyPublicTirReviewReadback} from './tir173PublicPreview';
 const source=readFileSync(new URL('../../../docs/agent-ingestion/local-agent-homes/Z+2_Neo/pilots/raphael_temporal/geometry_language/T173_NEO_ROLE_PROJECTION.review.json',import.meta.url));
 test('public dictionary binds exact source bytes, not reserialized JSON',async()=>{
  const d=await publicTirDictionary();assert.equal(d.source_sha256,createHash('sha256').update(source).digest('hex'));
@@ -73,4 +74,29 @@ test('the existing Objects inspector presents the role word separately from the 
  assert.match(ui,/object path \$\{cap\.ordinal_address\}/);
  assert.equal((ui.match(/typed_language:typedLanguage/g)||[]).length,2);
  assert.doesNotMatch(ui,/describeCutoverBinding\(/);
+});
+
+test('exact review bytes reopen under the same dictionary without implying a native receipt',async()=>{
+ const d=await publicTirDictionary(), capsule=makeCapsule(d,{path:[1,173],shape:173,label:d.roles[172].name,
+  object_ref:'review:public:shape:173',source_ref:'review:neo:public'});
+ const data={capsule,typed_language:publicTirTypedRole('T173:173')};
+ const pack=(value)=>new TextEncoder().encode(JSON.stringify(value)).buffer;
+ const sha=(b)=>createHash('sha256').update(new Uint8Array(b)).digest('hex');
+ const bytes=pack(data);
+ const result=await verifyPublicTirReviewReadback(bytes,sha(bytes),d);
+ assert.equal(result.status,'REVIEW_BYTES_AND_TYPED_REFERENCE_VERIFIED');
+ assert.equal(result.ordinal_address,'00000/20101');
+ assert.equal(result.native_admitted,false);
+ assert.equal(result.receipt_verified,false);
+ const wrong=pack({...data,typed_language:{...data.typed_language,geometry_wire:'00000'}});
+ await assert.rejects(verifyPublicTirReviewReadback(wrong,sha(bytes),d),/does not match the sender/);
+ await assert.rejects(verifyPublicTirReviewReadback(wrong,sha(wrong),d),/does not match the existing encoder/);
+ const foreign=pack({...data,capsule:{...capsule,object_ref:'review:public:shape:1'}});
+ await assert.rejects(verifyPublicTirReviewReadback(foreign,sha(foreign),d),/public review reference/);
+ const authority=pack({...data,capsule:{...capsule,native_admitted:true}});
+ await assert.rejects(verifyPublicTirReviewReadback(authority,sha(authority),d),/CAPSULE_AUTHORITY/);
+ const drift={...d,source_sha256:'0'.repeat(64)};
+ await assert.rejects(verifyPublicTirReviewReadback(bytes,sha(bytes),drift),/CAPSULE_DICTIONARY_HASH_MISMATCH/);
+ await assert.rejects(verifyPublicTirReviewReadback(new ArrayBuffer(200_001),sha(bytes),d),/200 KB/);
+ await assert.rejects(verifyPublicTirReviewReadback(bytes,'',d),/sender/);
 });

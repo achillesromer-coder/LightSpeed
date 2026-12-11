@@ -16,3 +16,4 @@ export function unpackThreeLines(bytes:Uint8Array):Record<string,Trit[]>;
 export interface HybridReference {schema:'cgx.tir173.hybrid-reference/0.1';id:string;tri:string;geom:string;mesh:string;src:string;dict:string;basis:string;t:Trit;e:Validity;z:'T174';authority:'REVIEW_ONLY';native_admitted:false;execution_performed:false;}
 export function projectHybridShorthand(d:ShapeDictionary,c:ShapeCapsule):HybridReference;
 export function verifyHybridShorthand(d:ShapeDictionary,c:ShapeCapsule,r:HybridReference):true;
+export function validateCapsule(d:ShapeDictionary,c:unknown):true;

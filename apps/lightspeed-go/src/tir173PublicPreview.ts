@@ -1,5 +1,5 @@
 /** Reusable public-safe GUIOS object lens; shares the existing CGX TIR/173 core. */
-import { makeCapsule,pack173,packThreeLines,hex,reconcileThreeVoices,validateDictionary, type ShapeDictionary,type Trit } from '../../../cgx/runtime/tir173/tir173_core.mjs';
+import { makeCapsule,pack173,packThreeLines,hex,reconcileThreeVoices,validateDictionary,validateCapsule, type ShapeDictionary,type Trit } from '../../../cgx/runtime/tir173/tir173_core.mjs';
 import { projectSynchronized } from '../../../cgx/runtime/tir173/tir173_composition.mjs';
 import { projectGuiosContext } from '../../../cgx/runtime/tir173/tir173_context.mjs';
 import { projectTypedSymbol, type TypedGeometryRole } from '../../../cgx/runtime/tir173/tir173_typed_projection.mjs';
@@ -52,6 +52,29 @@ export function publicTirTypedRole(role:string):TypedGeometryRole {
  return projectTypedSymbol({kind:'geometry-role',value:role});
 }
 
+export async function verifyPublicTirReviewReadback(bytes:ArrayBuffer, expectedSha256:string, dictionary:ShapeDictionary) {
+ if(bytes.byteLength<1||bytes.byteLength>200_000)throw new Error('Review file is outside the 200 KB limit');
+ if(!/^[a-f0-9]{64}$/.test(expectedSha256))throw new Error('Enter the sender’s exact SHA-256');
+ const snapshot=bytes.slice(0);
+ const digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',snapshot)));
+ if(digest!==expectedSha256)throw new Error('The received file does not match the sender’s SHA-256');
+ const incoming=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(snapshot));
+ const cap=incoming?.capsule;
+ validateCapsule(dictionary,cap);
+ const expected=publicTirTypedRole(cap.shape_role);
+ const n=Number(expected.role.slice(5));
+ if(cap.object_ref!==`review:public:shape:${n}`||cap.source_ref!=='review:neo:public'||
+    cap.local_path.length!==2||cap.local_path[0]!==1||cap.local_path[1]!==n)
+  throw new Error('The file does not match this inspector’s public review reference');
+ const actual=incoming.typed_language;
+ if(!actual||typeof actual!=='object'||Object.keys(actual).length!==Object.keys(expected).length||
+    !Object.entries(expected).every(([k,v])=>Object.prototype.hasOwnProperty.call(actual,k)&&actual[k]===v))
+  throw new Error('The exported typed role or display word does not match the existing encoder');
+ return {status:'REVIEW_BYTES_AND_TYPED_REFERENCE_VERIFIED',sha256:digest,object_ref:cap.object_ref,
+  ordinal_address:cap.ordinal_address,typed_language:expected,native_admitted:false,
+  execution_performed:false,receipt_verified:false} as const;
+}
+
 export async function mountTir173PublicPreview(root:PreviewRoot):Promise<void>{
  const d=await publicTirDictionary();
  const atlasDigest=await sourceDigest(componentAtlasRaw);
@@ -88,6 +111,13 @@ export async function mountTir173PublicPreview(root:PreviewRoot):Promise<void>{
  <p class="muted">The shape remains identical across lenses. The three state lines can disagree without being collapsed to neutral. LOAD and LOAD.Lite share the existing resolver; this public role lens requests review planning; without authenticated object context the existing planner holds it.</p>
  <div class="route-preview" id="tir-context" aria-live="polite"></div>
  <div class="route-preview" id="tir-display"></div><p class="muted" id="tir-typed-language" aria-live="polite"></p><div class="actions"><button type="button" id="tir-export">Export synchronized review context</button></div>
+ <p id="tir-export-digest" class="muted" aria-live="polite"></p>
+ <details class="panel"><summary>Reopen a typed review export</summary>
+ <p class="muted">Enter the checksum supplied by the sender and select the same file. Verification is local and does not prove a native receipt or peer identity.</p>
+ <label>Sender’s SHA-256 <input id="tir-review-digest" type="text" maxlength="64" spellcheck="false" autocomplete="off"></label>
+ <label>Review JSON <input id="tir-review-reopen" type="file" accept=".json,application/json"></label>
+ <button type="button" id="tir-review-verify">Verify review bytes</button>
+ <p id="tir-review-result" role="status"></p></details>
  <pre id="tir-machine" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;border:1px solid #33435c;border-radius:8px;padding:12px"></pre>
  <p class="boundary">No public source access, minting, model execution, signed DBR, or canonical mutation is performed.</p></article>`;
  const choose=el<HTMLSelectElement>(root,'tir-role'),other=el<HTMLSelectElement>(root,'tir-second'),states=el<HTMLSelectElement>(root,'tir-state');
@@ -183,6 +213,39 @@ export async function mountTir173PublicPreview(root:PreviewRoot):Promise<void>{
  for(const x of [other,states,environment,spatial,perspective,scale,intuitive,deliberative,hydration,ruleSelect])x.addEventListener('change',display);
  choose.addEventListener('change',()=>{intentInput.value='SELECT T173:'+choose.value.padStart(3,'0');display();});
  intentInput.addEventListener('input',display);
- el(root,'tir-export').addEventListener('click',()=>{if(!last)return;const blob=new Blob([JSON.stringify(last,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tir173-guios-review-context.json';a.click();URL.revokeObjectURL(url);});
+ el(root,'tir-export').addEventListener('click',async()=>{
+  if(!last)return;
+  const raw=JSON.stringify(last,null,2), digestOutput=el(root,'tir-export-digest');
+  const button=el(root,'tir-export') as HTMLButtonElement;
+  button.disabled=true;
+  try {
+   const digest=await sourceDigest(raw);
+   const blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='tir173-guios-review-context.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   digestOutput.textContent='Exported file SHA-256: '+digest;
+  }catch {digestOutput.textContent='Export held: could not compute the file checksum.';}
+  finally {button.disabled=false;}
+ });
+ const receiveDigest=el(root,'tir-review-digest') as HTMLInputElement;
+ const receiveFile=el(root,'tir-review-reopen') as HTMLInputElement;
+ const receiveOutput=el(root,'tir-review-result');
+ let receiveVersion=0;
+ for(const input of [receiveDigest,receiveFile])input.addEventListener(input===receiveDigest?'input':'change',()=>{
+  receiveVersion++;receiveOutput.textContent='';
+ });
+ el(root,'tir-review-verify').addEventListener('click',async()=>{
+  const version=++receiveVersion,file=receiveFile.files?.[0],expected=receiveDigest.value.trim().toLowerCase();
+  if(!file){receiveOutput.textContent='Choose the review JSON first.';return;}
+  if(file.size<1||file.size>200_000){receiveOutput.textContent='Review file is outside the 200 KB limit.';return;}
+  receiveOutput.textContent='Checking review bytes…';
+  try {
+   const out=await verifyPublicTirReviewReadback(await file.arrayBuffer(),expected,d);
+   if(version!==receiveVersion)return;
+   receiveOutput.textContent=`Exact review bytes verified: ${out.object_ref}, ${out.typed_language.role}, path ${out.ordinal_address}. No native receipt or peer authorization verified.`;
+  }catch(error){
+   if(version!==receiveVersion)return;
+   receiveOutput.textContent='Readback held: '+(error instanceof Error?error.message:'unsupported review file');
+  }
+ });
  display();
 }
