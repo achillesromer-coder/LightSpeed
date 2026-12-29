@@ -98,3 +98,13 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   .cgx-guios-composer{left:8px;right:8px;width:auto;bottom:8px}
   .cgx-guios-composer>summary .cgx-composer-hint{display:none}
 }
+
+/* Adopt existing OS top-bar Profile action; do not display a second profile bar. */
+:root[data-ls-os-shell] .cgx-guios-profile:not([open]){display:none}
+:root[data-ls-os-shell] .cgx-guios-profile[open]{display:block;position:fixed;top:70px;right:330px;left:auto;
+  z-index:100;width:min(630px,calc(100vw - 350px));max-height:75vh;overflow:auto;
+  box-shadow:0 26px 80px rgba(0,0,0,.66);border-color:#b59de5}
+:root[data-ls-os-shell] .cgx-guios-profile[open] summary{margin-bottom:6px}
+@media(max-width:900px){
+  :root[data-ls-os-shell] .cgx-guios-profile[open]{left:10px;right:10px;top:60px;width:auto;max-height:78vh}
+}
