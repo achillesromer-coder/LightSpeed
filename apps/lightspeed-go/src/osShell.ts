@@ -452,7 +452,12 @@ const installConvergenceChrome = (shell: HTMLElement): void => {
     render();
   }));
   bar.querySelector("[data-shell-action=search]")?.addEventListener("click", openPalette);
-  bar.querySelector("[data-shell-action=profile]")?.addEventListener("click", () => setActiveView("activity"));
+  bar.querySelector("[data-shell-action=profile]")?.addEventListener("click", () => {
+    const profile=document.querySelector<HTMLDetailsElement>(".cgx-guios-profile");
+    if(!profile){setActiveView("activity");return;}
+    profile.open=!profile.open;
+    if(profile.open)profile.scrollIntoView({block:"nearest"});
+  });
   bar.querySelector("[data-shell-action=voice]")?.addEventListener("click", () => {
     setActiveView("command");
     document.getElementById("voice-grex")?.focus();
