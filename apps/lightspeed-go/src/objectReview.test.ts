@@ -69,7 +69,7 @@ describe("CGX object review catalogue", () => {
     expect(html).toContain('data-cgx-detail-tab="exchange"');
     expect(html).toContain('<details class="cgx-legacy-review-catalogue">');
     expect(html).toContain('data-facet-mesh="/review/mesh/luke.json"');
-    expect(html).toContain("source review does not constitute qualification.");
+    expect(html).toContain("neither is native component segmentation");
   });
 
   it("keeps the complete component atlas reviewable without duplicating printable compiler semantics", () => {
