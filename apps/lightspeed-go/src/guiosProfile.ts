@@ -50,7 +50,21 @@ export function mountGuiosProfile(host:HTMLElement):void {
       <button type="button" data-guios-dock>Dock all windows</button>
     </div>
     <p class="muted">Appearance and window positions remain in this browser. Profile settings do not grant node authority.</p>`;
-  host.prepend(panel);
+  const shell=host.querySelector<HTMLElement>(".shell") || host;
+  const nav=shell.querySelector<HTMLElement>("nav.tabs");
+  if(nav)nav.before(panel);else shell.prepend(panel);
+  const viewSelect=document.createElement("select");
+  viewSelect.className="cgx-guios-view-select";
+  viewSelect.setAttribute("aria-label","Switch operating facet");
+  const viewButtons=Array.from(shell.querySelectorAll<HTMLButtonElement>("nav.tabs button[data-view]"));
+  viewButtons.forEach(button=>{const option=document.createElement("option");option.value=button.dataset.view || "";
+    option.textContent=button.textContent || option.value;viewSelect.append(option);});
+  const picker=document.createElement("label");picker.className="cgx-guios-view-picker";
+  const pickerLabel=document.createElement("span");pickerLabel.textContent="Operating facet";picker.append(pickerLabel,viewSelect);
+  if(nav)nav.before(picker);else shell.prepend(picker);
+  viewSelect.addEventListener("change",()=>viewButtons.find(button=>button.dataset.view===viewSelect.value)?.click());
+  viewButtons.forEach(button=>button.addEventListener("click",()=>{viewSelect.value=button.dataset.view || "command";}));
+  viewSelect.value=viewButtons.find(button=>button.classList.contains("active"))?.dataset.view || "command";
   const control=(name:keyof GuiosProfile)=>panel.querySelector<HTMLInputElement|HTMLSelectElement>(`[data-guios="${name}"]`);
   const apply=()=>{
     root.dataset.guiosMaterial=state.material;
@@ -115,7 +129,7 @@ export function mountGuiosProfile(host:HTMLElement):void {
     target.style.top=clamp(saved?.y ?? 120,4,Math.max(4,innerHeight-90))+"px";
     target.querySelector<HTMLButtonElement>("[data-guios-pop]")?.setAttribute("aria-pressed","true");
   };
-  const sections=Array.from(document.querySelectorAll<HTMLElement>(".view .panel"));
+  const sections=Array.from(shell.querySelectorAll<HTMLElement>(".view .panel"));
   sections.forEach((section,index)=>{
     const head=section.querySelector<HTMLElement>(".panel-head");
     if(!head)return;
