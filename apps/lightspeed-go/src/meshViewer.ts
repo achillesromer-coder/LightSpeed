@@ -16,6 +16,7 @@ type MeshViewerOptions = {
   source: string;
   sourceHash?: string;
   physicalState: string;
+  initialMode?: "complete" | "pull" | "slice";
 };
 
 const esc = (value: string): string => value
@@ -187,7 +188,7 @@ export const openMeshViewer=async(options:MeshViewerOptions):Promise<void>=>{
     return;
   }
 
-  const state:{ elev:number;azim:number;zoom:number;mode:"complete"|"pull"|"slice";slice:number;gap:number }={elev:22,azim:-38,zoom:1,mode:"complete",slice:.5,gap:.55};
+  const state:{ elev:number;azim:number;zoom:number;mode:"complete"|"pull"|"slice";slice:number;gap:number }={elev:22,azim:-38,zoom:1,mode:options.initialMode || "complete",slice:.5,gap:.55};
   let dragging=false,lastX=0,lastY=0,frame=0;
   const draw=():void=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>renderMesh(canvas,mesh,state));};
   const buttons=[...host.querySelectorAll<HTMLButtonElement>("[data-mesh-mode]")];
