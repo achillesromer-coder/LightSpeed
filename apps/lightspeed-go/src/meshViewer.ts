@@ -59,7 +59,7 @@ export const meshFaceProjection = (
 const renderMesh = (
   canvas: HTMLCanvasElement,
   mesh: MeshReviewGeometry,
-  state: { elev:number; azim:number; zoom:number; mode:"complete"|"pull"|"slice"; slice:number; gap:number },
+  state: { elev:number; azim:number; zoom:number; mode:"complete"|"pull"|"slice"; slice:number; gap:number; lens:"solid"|"wireframe"|"xray" },
 ): void => {
   const ctx=canvas.getContext("2d");
   if(!ctx) return;
@@ -116,12 +116,14 @@ const renderMesh = (
     let color=mix(dark,light,intensity);
     if(intensity>.82) color=mix(color,gold,.12);
     ctx.beginPath();ctx.moveTo(A[0],A[1]+displacement);ctx.lineTo(B[0],B[1]+displacement);ctx.lineTo(C[0],C[1]+displacement);ctx.closePath();
-    ctx.fillStyle=cssRgb(color);ctx.fill();
-    ctx.strokeStyle="rgba(120,227,221,.15)";ctx.lineWidth=.55;ctx.stroke();
+    if(state.lens==="solid") {ctx.fillStyle=cssRgb(color);ctx.fill();}
+    if(state.lens==="xray"){ctx.fillStyle="rgba(120,188,240,.085)";ctx.fill();}
+    ctx.strokeStyle=state.lens==="wireframe"?"rgba(169,220,255,.78)":state.lens==="xray"?"rgba(172,162,245,.34)":"rgba(120,227,221,.15)";
+    ctx.lineWidth=state.lens==="wireframe"?.9:.55;ctx.stroke();
   }
 
   ctx.fillStyle="#aab9b8";ctx.font="12px ui-monospace, SFMono-Regular, Consolas, monospace";
-  ctx.fillText(`${state.mode.toUpperCase()} · az ${state.azim.toFixed(0)}° · el ${state.elev.toFixed(0)}° · zoom ${state.zoom.toFixed(2)}×`,16,h-18);
+  ctx.fillText(`${state.mode.toUpperCase()} · ${state.lens.toUpperCase()} · az ${state.azim.toFixed(0)}° · el ${state.elev.toFixed(0)}° · zoom ${state.zoom.toFixed(2)}×`,16,h-18);
 };
 
 const modalMarkup=():string=>`
@@ -136,6 +138,12 @@ const modalMarkup=():string=>`
       <button type="button" data-mesh-mode="slice" aria-pressed="false">◫ Slice</button>
       <label>Slice depth <input data-mesh-slice type="range" min="0" max="100" value="50" disabled></label>
       <label>Pull gap <input data-mesh-gap type="range" min="0" max="100" value="55" disabled></label>
+    </div>
+    <div role="group" aria-label="Mesh render lens" style="display:flex;gap:.5rem;padding:.3rem 1rem;flex-wrap:wrap">
+      <button type="button" data-mesh-lens="solid" aria-pressed="true">Shaded</button>
+      <button type="button" data-mesh-lens="wireframe" aria-pressed="false">Wireframe</button>
+      <button type="button" data-mesh-lens="xray" aria-pressed="false">X-ray</button>
+      <small>Rendering lens, not verified material composition</small>
     </div>
     <div class="mesh-viewer-canvas-wrap"><canvas class="mesh-viewer-canvas"></canvas></div>
     <div class="mesh-viewer-foot">
@@ -188,14 +196,16 @@ export const openMeshViewer=async(options:MeshViewerOptions):Promise<void>=>{
     return;
   }
 
-  const state:{ elev:number;azim:number;zoom:number;mode:"complete"|"pull"|"slice";slice:number;gap:number }={elev:22,azim:-38,zoom:1,mode:options.initialMode || "complete",slice:.5,gap:.55};
+  const state:{ elev:number;azim:number;zoom:number;mode:"complete"|"pull"|"slice";slice:number;gap:number;lens:"solid"|"wireframe"|"xray" }={elev:22,azim:-38,zoom:1,mode:options.initialMode || "complete",slice:.5,gap:.55,lens:"solid"};
   let dragging=false,lastX=0,lastY=0,frame=0;
   const draw=():void=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>renderMesh(canvas,mesh,state));};
   const buttons=[...host.querySelectorAll<HTMLButtonElement>("[data-mesh-mode]")];
+  const lenses=[...host.querySelectorAll<HTMLButtonElement>("[data-mesh-lens]")];
   const sliceInput=host.querySelector<HTMLInputElement>("[data-mesh-slice]");
   const gapInput=host.querySelector<HTMLInputElement>("[data-mesh-gap]");
   const syncModes=():void=>{
     buttons.forEach((button)=>button.setAttribute("aria-pressed",String(button.dataset.meshMode===state.mode)));
+    lenses.forEach((button)=>button.setAttribute("aria-pressed",String(button.dataset.meshLens===state.lens)));
     if(sliceInput) sliceInput.disabled=state.mode!=="slice";
     if(gapInput) gapInput.disabled=state.mode!=="pull";
     draw();
@@ -204,10 +214,13 @@ export const openMeshViewer=async(options:MeshViewerOptions):Promise<void>=>{
     const next=button.dataset.meshMode;
     if(next==="complete" || next==="pull" || next==="slice"){state.mode=next;syncModes();}
   },{signal:controller.signal}));
+  lenses.forEach(button=>button.addEventListener("click",()=>{const choice=button.dataset.meshLens;
+    if(choice==="solid"||choice==="wireframe"||choice==="xray"){state.lens=choice;syncModes();}
+  },{signal:controller.signal}));
   sliceInput?.addEventListener("input",()=>{state.slice=Number(sliceInput.value)/100;draw();},{signal:controller.signal});
   gapInput?.addEventListener("input",()=>{state.gap=Number(gapInput.value)/100;draw();},{signal:controller.signal});
   syncModes();
-  const reset=():void=>{state.elev=22;state.azim=-38;state.zoom=1;state.mode="complete";state.slice=.5;state.gap=.55;if(sliceInput)sliceInput.value="50";if(gapInput)gapInput.value="55";syncModes();};
+  const reset=():void=>{state.elev=22;state.azim=-38;state.zoom=1;state.mode="complete";state.slice=.5;state.gap=.55;state.lens="solid";if(sliceInput)sliceInput.value="50";if(gapInput)gapInput.value="55";syncModes();};
   const onDown=(event:PointerEvent):void=>{dragging=true;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(event.pointerId);};
   const onMove=(event:PointerEvent):void=>{
     if(!dragging) return;
