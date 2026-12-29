@@ -47,7 +47,7 @@ const cssRgb=(v:number[]):string => `rgb(${v[0]},${v[1]},${v[2]})`;
 const renderMesh = (
   canvas: HTMLCanvasElement,
   mesh: MeshReviewGeometry,
-  state: { elev:number; azim:number; zoom:number },
+  state: { elev:number; azim:number; zoom:number; mode:"complete"|"pull"|"slice"; slice:number; gap:number },
 ): void => {
   const ctx=canvas.getContext("2d");
   if(!ctx) return;
@@ -80,13 +80,16 @@ const renderMesh = (
   });
 
   const key=unit([-0.45,-0.35,0.82]),fill=unit([0.6,-0.2,0.5]),rim=unit([0.25,0.8,0.5]);
+  const sourceLow=mesh.bounds.min[2],sourceSpan=Math.max(mesh.bounds.max[2]-mesh.bounds.min[2],1e-9);
   const faces=mesh.faces.map((t)=>{
     const A=rv[t[0]],B=rv[t[1]],C=rv[t[2]];
     const n=unit(cross(sub(B,A),sub(C,A)));
     const z=(A[2]+B[2]+C[2])/3;
     let intensity=.16+.58*Math.abs(dot(n,key))+.16*Math.abs(dot(n,fill))+.1*Math.abs(dot(n,rim));
-    return {t,z,intensity:clamp(intensity,.12,1)};
-  }).sort((a,b)=>a.z-b.z);
+    const normalizedZ=clamp(((mesh.vertices[t[0]][2]+mesh.vertices[t[1]][2]+mesh.vertices[t[2]][2])/3-sourceLow)/sourceSpan);
+    const sector=Math.min(3,Math.floor(normalizedZ*4));
+    return {t,z,intensity:clamp(intensity,.12,1),normalizedZ,sector};
+  }).filter((face)=>state.mode!=="slice" || face.normalizedZ<=state.slice).sort((a,b)=>a.z-b.z);
 
   ctx.save();
   ctx.shadowColor="rgba(0,0,0,.4)";ctx.shadowBlur=24;
@@ -97,16 +100,18 @@ const renderMesh = (
   const dark=[17,38,41],light=[92,222,214],gold=[200,164,88];
   const step=Math.max(1,Math.ceil(faces.length/9000));
   for(let i=0;i<faces.length;i+=step){
-    const {t,intensity}=faces[i],A=pts[t[0]],B=pts[t[1]],C=pts[t[2]];
+    const {t,intensity,sector}=faces[i],A=pts[t[0]],B=pts[t[1]],C=pts[t[2]];
+    // Pull is a reversible *visual* four-band geometry projection, not native component segmentation.
+    const displacement=state.mode==="pull" ? (sector-1.5)*state.gap*h*.18 : 0;
     let color=mix(dark,light,intensity);
     if(intensity>.82) color=mix(color,gold,.12);
-    ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.closePath();
+    ctx.beginPath();ctx.moveTo(A[0],A[1]+displacement);ctx.lineTo(B[0],B[1]+displacement);ctx.lineTo(C[0],C[1]+displacement);ctx.closePath();
     ctx.fillStyle=cssRgb(color);ctx.fill();
     ctx.strokeStyle="rgba(120,227,221,.15)";ctx.lineWidth=.55;ctx.stroke();
   }
 
   ctx.fillStyle="#aab9b8";ctx.font="12px ui-monospace, SFMono-Regular, Consolas, monospace";
-  ctx.fillText(`az ${state.azim.toFixed(0)}° · el ${state.elev.toFixed(0)}° · zoom ${state.zoom.toFixed(2)}×`,16,h-18);
+  ctx.fillText(`${state.mode.toUpperCase()} · az ${state.azim.toFixed(0)}° · el ${state.elev.toFixed(0)}° · zoom ${state.zoom.toFixed(2)}×`,16,h-18);
 };
 
 const modalMarkup=():string=>`
@@ -115,10 +120,17 @@ const modalMarkup=():string=>`
       <div><p class="eyebrow">source-hashed interactive geometry</p><h3 data-mesh-title>Object</h3></div>
       <button type="button" class="mesh-viewer-close" aria-label="Close interactive mesh">×</button>
     </div>
+    <div class="mesh-viewer-projections" role="group" aria-label="Geometry projections" style="display:flex;gap:.5rem;flex-wrap:wrap;padding:.5rem 1rem;align-items:center">
+      <button type="button" data-mesh-mode="complete" aria-pressed="true">⬡ Complete</button>
+      <button type="button" data-mesh-mode="pull" aria-pressed="false">▱ Pull</button>
+      <button type="button" data-mesh-mode="slice" aria-pressed="false">◫ Slice</button>
+      <label>Slice depth <input data-mesh-slice type="range" min="0" max="100" value="50" disabled></label>
+      <label>Pull gap <input data-mesh-gap type="range" min="0" max="100" value="55" disabled></label>
+    </div>
     <div class="mesh-viewer-canvas-wrap"><canvas class="mesh-viewer-canvas"></canvas></div>
     <div class="mesh-viewer-foot">
       <div><strong data-mesh-state>REVIEW ONLY</strong><small data-mesh-source></small><small data-mesh-hash></small></div>
-      <div class="mesh-viewer-help">Drag to orbit · wheel to zoom · double-click to reset</div>
+      <div class="mesh-viewer-help">Drag to orbit · wheel to zoom · double-click to reset · Pull separates four Z bands; Slice culls triangles by centroid (review only, not CAD sectioning).</div>
     </div>
   </div>`;
 
@@ -166,10 +178,26 @@ export const openMeshViewer=async(options:MeshViewerOptions):Promise<void>=>{
     return;
   }
 
-  const state={elev:22,azim:-38,zoom:1};
+  const state:{ elev:number;azim:number;zoom:number;mode:"complete"|"pull"|"slice";slice:number;gap:number }={elev:22,azim:-38,zoom:1,mode:"complete",slice:.5,gap:.55};
   let dragging=false,lastX=0,lastY=0,frame=0;
   const draw=():void=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>renderMesh(canvas,mesh,state));};
-  const reset=():void=>{state.elev=22;state.azim=-38;state.zoom=1;draw();};
+  const buttons=[...host.querySelectorAll<HTMLButtonElement>("[data-mesh-mode]")];
+  const sliceInput=host.querySelector<HTMLInputElement>("[data-mesh-slice]");
+  const gapInput=host.querySelector<HTMLInputElement>("[data-mesh-gap]");
+  const syncModes=():void=>{
+    buttons.forEach((button)=>button.setAttribute("aria-pressed",String(button.dataset.meshMode===state.mode)));
+    if(sliceInput) sliceInput.disabled=state.mode!=="slice";
+    if(gapInput) gapInput.disabled=state.mode!=="pull";
+    draw();
+  };
+  buttons.forEach((button)=>button.addEventListener("click",()=>{
+    const next=button.dataset.meshMode;
+    if(next==="complete" || next==="pull" || next==="slice"){state.mode=next;syncModes();}
+  },{signal:abort.signal}));
+  sliceInput?.addEventListener("input",()=>{state.slice=Number(sliceInput.value)/100;draw();},{signal:abort.signal});
+  gapInput?.addEventListener("input",()=>{state.gap=Number(gapInput.value)/100;draw();},{signal:abort.signal});
+  syncModes();
+  const reset=():void=>{state.elev=22;state.azim=-38;state.zoom=1;state.mode="complete";state.slice=.5;state.gap=.55;if(sliceInput)sliceInput.value="50";if(gapInput)gapInput.value="55";syncModes();};
   const onDown=(event:PointerEvent):void=>{dragging=true;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(event.pointerId);};
   const onMove=(event:PointerEvent):void=>{
     if(!dragging) return;
