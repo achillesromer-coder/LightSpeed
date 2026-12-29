@@ -1,4 +1,6 @@
 import "./styles.css";
+import "./guiosProfile.css";
+import { mountGuiosProfile } from "./guiosProfile";
 import "./mobile.css";
 import "./projectFiles.css";
 import "./resultReceipts.css";
@@ -302,6 +304,9 @@ app.innerHTML = `
     </section>
   </main>
 `;
+
+// Reuse existing views and handlers; GUIOS only composes their presentation.
+mountGuiosProfile(app);
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
