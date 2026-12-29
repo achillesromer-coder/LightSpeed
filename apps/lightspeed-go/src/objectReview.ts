@@ -153,8 +153,8 @@ const atlasTable = (atlas: ComponentAtlas): string => `
 
 /** One selected source object; catalogue and component atlas remain their existing authorities. */
 const operatorSourceObjects = (manifest: ObjectReviewCatalogue): ReviewObject[] => [
-  ...(manifest.bridge_review_objects || []),
   ...manifest.macro_review_objects,
+  ...(manifest.bridge_review_objects || []),
   ...manifest.micro_review_objects,
 ];
 
