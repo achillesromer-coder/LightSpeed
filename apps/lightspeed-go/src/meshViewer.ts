@@ -44,6 +44,17 @@ const rotate=(p:number[],elev:number,azim:number):number[]=>{
 const mix=(a:number[],b:number[],t:number):number[] => a.map((v,i)=>Math.round(v+(b[i]-v)*t));
 const cssRgb=(v:number[]):string => `rgb(${v[0]},${v[1]},${v[2]})`;
 
+/** Reversible display-only zoning of source triangles; never physical part identity. */
+export const meshFaceProjection = (
+  mesh:MeshReviewGeometry,
+  triangle:number[],
+  sliceDepth:number,
+):{normalizedZ:number;sector:number;visible:boolean}=>{
+  const low=mesh.bounds.min[2],span=Math.max(mesh.bounds.max[2]-low,1e-9);
+  const normalizedZ=clamp(((mesh.vertices[triangle[0]][2]+mesh.vertices[triangle[1]][2]+mesh.vertices[triangle[2]][2])/3-low)/span);
+  return {normalizedZ,sector:Math.min(3,Math.floor(normalizedZ*4)),visible:normalizedZ<=clamp(sliceDepth)};
+};
+
 const renderMesh = (
   canvas: HTMLCanvasElement,
   mesh: MeshReviewGeometry,
@@ -80,16 +91,14 @@ const renderMesh = (
   });
 
   const key=unit([-0.45,-0.35,0.82]),fill=unit([0.6,-0.2,0.5]),rim=unit([0.25,0.8,0.5]);
-  const sourceLow=mesh.bounds.min[2],sourceSpan=Math.max(mesh.bounds.max[2]-mesh.bounds.min[2],1e-9);
   const faces=mesh.faces.map((t)=>{
     const A=rv[t[0]],B=rv[t[1]],C=rv[t[2]];
     const n=unit(cross(sub(B,A),sub(C,A)));
     const z=(A[2]+B[2]+C[2])/3;
     let intensity=.16+.58*Math.abs(dot(n,key))+.16*Math.abs(dot(n,fill))+.1*Math.abs(dot(n,rim));
-    const normalizedZ=clamp(((mesh.vertices[t[0]][2]+mesh.vertices[t[1]][2]+mesh.vertices[t[2]][2])/3-sourceLow)/sourceSpan);
-    const sector=Math.min(3,Math.floor(normalizedZ*4));
-    return {t,z,intensity:clamp(intensity,.12,1),normalizedZ,sector};
-  }).filter((face)=>state.mode!=="slice" || face.normalizedZ<=state.slice).sort((a,b)=>a.z-b.z);
+    const projection=meshFaceProjection(mesh,t,state.slice);
+    return {t,z,intensity:clamp(intensity,.12,1),...projection};
+  }).filter((face)=>state.mode!=="slice" || face.visible).sort((a,b)=>a.z-b.z);
 
   ctx.save();
   ctx.shadowColor="rgba(0,0,0,.4)";ctx.shadowBlur=24;
