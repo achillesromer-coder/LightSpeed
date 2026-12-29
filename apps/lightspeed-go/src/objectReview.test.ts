@@ -67,6 +67,8 @@ describe("CGX object review catalogue", () => {
     expect(html).toContain('data-cgx-detail-tab="source"');
     expect(html).toContain('data-cgx-detail-tab="evidence"');
     expect(html).toContain('data-cgx-detail-tab="exchange"');
+    expect(html).toContain('data-cgx-detail-tab="material"');
+    expect(html).toContain('data-facet-render="/review/renders/luke.svg"');
     expect(html).toContain('<details class="cgx-legacy-review-catalogue">');
     expect(html).toContain('data-facet-mesh="/review/mesh/luke.json"');
     expect(html).toContain("neither is native component segmentation");
