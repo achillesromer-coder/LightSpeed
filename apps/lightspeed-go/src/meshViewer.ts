@@ -163,7 +163,7 @@ const ensureModal=():HTMLElement=>{
 
 export const openMeshViewer=async(options:MeshViewerOptions):Promise<void>=>{
   const host=ensureModal();
-  abort?.abort();abort=new AbortController();
+  abort?.abort();const controller=new AbortController();abort=controller;
   host.hidden=false;document.body.classList.add("mesh-viewer-open");
   const title=host.querySelector<HTMLElement>("[data-mesh-title]");
   const stateEl=host.querySelector<HTMLElement>("[data-mesh-state]");
@@ -179,7 +179,7 @@ export const openMeshViewer=async(options:MeshViewerOptions):Promise<void>=>{
 
   let mesh:MeshReviewGeometry;
   try{
-    const response=await fetch(options.url,{cache:"no-store",signal:abort.signal});
+    const response=await fetch(options.url,{cache:"no-store",signal:controller.signal});
     if(!response.ok) throw new Error(`mesh payload HTTP ${response.status}`);
     mesh=await response.json() as MeshReviewGeometry;
   }catch(error){
@@ -203,9 +203,9 @@ export const openMeshViewer=async(options:MeshViewerOptions):Promise<void>=>{
   buttons.forEach((button)=>button.addEventListener("click",()=>{
     const next=button.dataset.meshMode;
     if(next==="complete" || next==="pull" || next==="slice"){state.mode=next;syncModes();}
-  },{signal:abort.signal}));
-  sliceInput?.addEventListener("input",()=>{state.slice=Number(sliceInput.value)/100;draw();},{signal:abort.signal});
-  gapInput?.addEventListener("input",()=>{state.gap=Number(gapInput.value)/100;draw();},{signal:abort.signal});
+  },{signal:controller.signal}));
+  sliceInput?.addEventListener("input",()=>{state.slice=Number(sliceInput.value)/100;draw();},{signal:controller.signal});
+  gapInput?.addEventListener("input",()=>{state.gap=Number(gapInput.value)/100;draw();},{signal:controller.signal});
   syncModes();
   const reset=():void=>{state.elev=22;state.azim=-38;state.zoom=1;state.mode="complete";state.slice=.5;state.gap=.55;if(sliceInput)sliceInput.value="50";if(gapInput)gapInput.value="55";syncModes();};
   const onDown=(event:PointerEvent):void=>{dragging=true;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(event.pointerId);};
