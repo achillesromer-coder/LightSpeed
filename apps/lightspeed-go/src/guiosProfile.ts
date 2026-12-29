@@ -65,6 +65,39 @@ export function mountGuiosProfile(host:HTMLElement):void {
   viewSelect.addEventListener("change",()=>viewButtons.find(button=>button.dataset.view===viewSelect.value)?.click());
   viewButtons.forEach(button=>button.addEventListener("click",()=>{viewSelect.value=button.dataset.view || "command";}));
   viewSelect.value=viewButtons.find(button=>button.classList.contains("active"))?.dataset.view || "command";
+  // Existing handler-bearing nodes are moved, not cloned. Rail and dock merely dispatch existing UI events.
+  const rail=document.createElement("nav");rail.className="cgx-guios-rail";
+  rail.setAttribute("aria-label","CGX operating facets");
+  const icons:Record<string,string>={command:"⌂",activity:"◷",objects:"⬡",filespace:"▱",system:"⚙",sources:"☷"};
+  for(const button of viewButtons){
+    const launch=document.createElement("button");launch.type="button";
+    const view=button.dataset.view || "command";
+    launch.textContent=icons[view] || "◇";launch.title=button.textContent || view;
+    launch.setAttribute("aria-label","Open "+(button.textContent || view));
+    launch.dataset.guiosRail=view;
+    launch.addEventListener("click",()=>button.click());rail.append(launch);
+  }
+  shell.prepend(rail);
+  const syncRail=()=>{
+    const active=viewButtons.find(button=>button.classList.contains("active"))?.dataset.view || "command";
+    viewSelect.value=active;
+    rail.querySelectorAll<HTMLButtonElement>("button").forEach(b=>b.setAttribute("aria-current",b.dataset.guiosRail===active?"page":"false"));
+  };
+  // Tab handlers are installed by the existing main.ts after this call; defer reading the resulting active state.
+  viewButtons.forEach(button=>button.addEventListener("click",()=>queueMicrotask(syncRail)));
+  syncRail();
+  const commandPanel=shell.querySelector<HTMLElement>(".command-panel");
+  if(commandPanel){
+    const dock=document.createElement("details");dock.className="cgx-guios-composer";
+    const summary=document.createElement("summary");
+    summary.innerHTML='<span class="cgx-composer-symbol">✧</span><strong>Achilles · Compose / operate</strong><span class="cgx-composer-hint">Open verified command controls</span>';
+    dock.append(summary);
+    dock.append(commandPanel); // exact original form; event ownership stays with existing main.ts
+    shell.append(dock);
+    try{dock.open=localStorage.getItem("cgx.guios.composer.open")==="true";}catch{}
+    dock.addEventListener("toggle",()=>{try{localStorage.setItem("cgx.guios.composer.open",String(dock.open));}catch{}});
+  }
+
   const control=(name:keyof GuiosProfile)=>panel.querySelector<HTMLInputElement|HTMLSelectElement>(`[data-guios="${name}"]`);
   const apply=()=>{
     root.dataset.guiosMaterial=state.material;
