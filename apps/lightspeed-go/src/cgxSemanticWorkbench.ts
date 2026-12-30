@@ -35,6 +35,7 @@ export function mountCgxSemanticWorkbench(host:HTMLElement, instruction:HTMLText
     table.replaceChildren();
     const small=(str:string)=>{const p=document.createElement("p");p.textContent=str;table.append(p);};
     small("Semantic domains: "+(plan.domains.join(", ")||"Unresolved"));
+    small("CGX semantic family: "+(plan.semanticFamily?plan.semanticFamily.family+" · owner "+plan.semanticFamily.owner+" · "+plan.semanticFamily.authority:"No family resolved"));
     small("Source references (ranking, not verification of current file bytes):");
     const list=document.createElement("ol");
     for(const match of plan.sourceMatches){
