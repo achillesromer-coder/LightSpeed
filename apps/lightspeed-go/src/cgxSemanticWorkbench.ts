@@ -27,7 +27,7 @@ export function mountCgxSemanticWorkbench(host:HTMLElement, instruction:HTMLText
   controls.append(analyse,apply,exportButton,importButton,reviewFile);
   frame.append(explanation,controls,status,table);panel.append(frame);host.append(panel);
   let plan:SemanticHandshake|null=null;
-  let imported:{model:string;route:string;summary:string;sourceIds:string[]}|null=null;
+  let imported:{model:string;route:string;summary:string;sourceIds:string[];cgxReceipts:string[]}|null=null;
   // Deliberately empty: a static browser must not query Ollama loopback directly.
   // Existing authenticated supervisor may supply results via explicit authorized integration.
   let models:ModelStatus[]=[];
@@ -55,6 +55,7 @@ export function mountCgxSemanticWorkbench(host:HTMLElement, instruction:HTMLText
       small("Local LLM suggestion (UNSIGNED / not admitted): "+imported.route+" via "+imported.model);
       small("LLM summary: "+imported.summary);
       small("LLM cited source IDs: "+imported.sourceIds.join(", "));
+      if(imported.cgxReceipts.length)small("Local CGX archive metadata (unsigned): "+imported.cgxReceipts.join(" | "));
       if(imported.route!==plan.route)small("ROUTE CONFLICT: retain deterministic owner review; no auto-selection.");
     }
   }
@@ -102,8 +103,18 @@ export function mountCgxSemanticWorkbench(host:HTMLElement, instruction:HTMLText
         if(typeof ref.id!=="string"||!allowed.has(ref.id)||ref.hash_verified!==false)throw Error("Source authority mismatch");
         return ref.id;
       });
+      if(review.cgx_source_receipts!==undefined && (!Array.isArray(review.cgx_source_receipts)||
+        review.cgx_source_receipts.length>16))throw Error("Archive receipt bounds invalid");
+      const cgxReceipts=(Array.isArray(review.cgx_source_receipts)?review.cgx_source_receipts:[]).map((raw:unknown)=>{
+        if(!raw||typeof raw!=="object")throw Error("Archive receipt invalid");
+        const row=raw as Record<string,unknown>;
+        if(typeof row.object_id!=="string"||!row.object_id.startsWith("cgx:")||
+          !/^[a-f0-9]{64}$/.test(String(row.archive_sha256||"")) ||
+          row.source_state!=="RAW_ARCHIVE_READ_ONLY")throw Error("Invalid CGX source metadata");
+        return row.object_id.slice(0,100)+" · "+String(row.state_id||"").slice(0,35)+" · "+String(row.archive_sha256).slice(0,12);
+      });
       imported={model:review.model.slice(0,100),
-        route:review.proposed_floor,summary:String(review.summary||"").slice(0,300),sourceIds:ids};
+        route:review.proposed_floor,summary:String(review.summary||"").slice(0,300),sourceIds:ids,cgxReceipts};
       if(!plan)plan=prepareSemanticHandshake(query);
       render();
     }catch(error){status.textContent="Imported model output held: "+(error instanceof Error?error.message:"Invalid file");}
