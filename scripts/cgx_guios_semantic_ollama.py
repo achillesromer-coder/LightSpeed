@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import pathlib
+import zipfile
 import json
 import re
 import sys
@@ -71,7 +73,45 @@ def selection(models:list[dict[str,Any]], approved:list[str], preference:str)->d
         scores.append((score,name,m))
     return sorted(scores,key=lambda row:(-row[0],row[1]))[0][2]
 
-def semantic_review(query:str,model:str,installed_names:set[str])->dict[str,Any]:
+
+def read_local_cgx_metadata(paths:list[str])->list[dict[str,Any]]:
+    """Read exact original .cgx file identity and digest; no private member bodies.
+    Refuse duplicate file aliases by hash, but preserve their provenance names privately.
+    """
+    result:list[dict[str,Any]]=[]
+    seen:set[str]=set()
+    for source in paths:
+        path=pathlib.Path(source)
+        if path.suffix.lower()!=".cgx" or not path.is_file():
+            raise LocalModelHold("Only existing .cgx archive inputs are permitted")
+        if path.stat().st_size>512*1024*1024:
+            raise LocalModelHold("CGX exceeds bounded metadata review size")
+        digest=hashlib.sha256()
+        with path.open("rb") as reader:
+            for block in iter(lambda:reader.read(1024*1024),b""):digest.update(block)
+        sha=digest.hexdigest()
+        if sha in seen:continue
+        seen.add(sha)
+        try:
+            with zipfile.ZipFile(path) as archive:
+                info=archive.getinfo("cgx/manifest.json")
+                if info.file_size>8*1024*1024:raise LocalModelHold("CGX manifest too large")
+                manifest=json.loads(archive.read(info))
+                if not isinstance(manifest,dict):raise LocalModelHold("CGX manifest shape invalid")
+                oid=manifest.get("object_id","")
+                rev=manifest.get("state_id","")
+                if not isinstance(oid,str) or not oid.startswith("cgx:") or not isinstance(rev,str):
+                    raise LocalModelHold("CGX identity or state absent")
+                files=manifest.get("files",[])
+                if not isinstance(files,list):raise LocalModelHold("CGX file catalogue invalid")
+                result.append({"label":path.name[:128],"object_id":oid[:150],
+                    "state_id":rev[:40],"archive_sha256":sha,
+                    "manifest_record_count":len(files),"source_state":"RAW_ARCHIVE_READ_ONLY"})
+        except (zipfile.BadZipFile,KeyError,ValueError) as exc:
+            raise LocalModelHold("Invalid CGX manifest: "+type(exc).__name__) from exc
+    return result
+
+def semantic_review(query:str,model:str,installed_names:set[str],cgx_context:list[dict[str,Any]]|None=None)->dict[str,Any]:
     if model not in installed_names:raise LocalModelHold("Requested model is not in fresh localhost inventory")
     if not query.strip() or len(query)>4000:raise LocalModelHold("Empty or excessively long review")
     system=("You are a READ ONLY text classifier, NOT an agent with execution authority. "
@@ -80,7 +120,8 @@ def semantic_review(query:str,model:str,installed_names:set[str])->dict[str,Any]
       "domain (short classification), source_ids (array of IDs from the listed sources), "
       "summary (one sentence, <=300 chars), ambiguity (boolean). "
       "Do not claim that any file, model, node, heartbeat or DBR has been verified.")
-    context={"source_refs":SOURCE_PROMPT,"allowed_routes":sorted(ROUTES),"query":query}
+    context={"source_refs":SOURCE_PROMPT,"allowed_routes":sorted(ROUTES),"query":query,
+      "local_archive_metadata":cgx_context or []}
     response=request_json("/api/generate",{
       "model":model,"stream":False,"format":"json","system":system,
       "prompt":json.dumps(context,ensure_ascii=False),
@@ -100,6 +141,7 @@ def semantic_review(query:str,model:str,installed_names:set[str])->dict[str,Any]
       "status":"REVIEW_ONLY", "model":model, "source":"LOCAL_OLLAMA_UNSIGNED",
       "reviewed_at_utc":dt.datetime.now(dt.timezone.utc).isoformat(),
       "query_sha256":hashlib.sha256(query.encode("utf-8")).hexdigest(),
+      "cgx_source_receipts":cgx_context or [],
       "proposed_floor":floor,"domain":str(output.get("domain","unknown"))[:80],
       "summary":str(output.get("summary",""))[:300],
       "ambiguous":bool(output.get("ambiguity",True)) or not ids,
@@ -118,6 +160,7 @@ def main()->int:
     p.add_argument("--model",type=str,help="Explicitly approved and installed model name")
     p.add_argument("--approved-model",action="append",default=[],help="Explicit allowed model; repeat for each")
     p.add_argument("--prefer",default="",help="Preferred approved model, if present")
+    p.add_argument("--context-cgx",action="append",default=[],help="Explicit original local CGX archives (metadata only); repeat")
     args=p.parse_args()
     try:
         tags=installed()
@@ -129,7 +172,7 @@ def main()->int:
         if not args.approved_model:raise LocalModelHold("Explicit --approved-model is required")
         model=args.model or selection(tags,args.approved_model,args.prefer)["name"]
         if model not in args.approved_model:raise LocalModelHold("Model not in explicit allowlist")
-        result=semantic_review(args.review,model,{m["name"] for m in tags})
+        result=semantic_review(args.review,model,{m["name"] for m in tags},read_local_cgx_metadata(args.context_cgx))
         print(json.dumps(result,indent=2,ensure_ascii=False))
         return 0
     except LocalModelHold as exc:
