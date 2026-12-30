@@ -1,6 +1,8 @@
 import importlib.util
 import json
 import pathlib
+import tempfile
+import zipfile
 import unittest
 from unittest.mock import patch
 
@@ -46,6 +48,22 @@ class GuiosLocalSemanticContractTest(unittest.TestCase):
     def test_no_automatic_generation_without_fresh_installed_model(self):
         with self.assertRaises(module.LocalModelHold):
             module.semantic_review("Review data","stale-model",set())
+
+    def test_reads_archive_identity_without_source_body_or_duplicate_aliases(self):
+        with tempfile.TemporaryDirectory() as temp:
+            file=pathlib.Path(temp)/"Romer.cgx"
+            manifest={"object_id":"cgx:local:12345678","state_id":"S10",
+                "files":[{"path":"secret/private.txt","sha256":"0"*64}]}
+            with zipfile.ZipFile(file,"w") as z:
+                z.writestr("cgx/manifest.json",json.dumps(manifest))
+                z.writestr("secret/private.txt","should never be sent to the model")
+            refs=module.read_local_cgx_metadata([str(file),str(file)])
+            self.assertEqual(len(refs),1)
+            self.assertEqual(refs[0]["object_id"],"cgx:local:12345678")
+            self.assertEqual(refs[0]["manifest_record_count"],1)
+            self.assertEqual(len(refs[0]["archive_sha256"]),64)
+            self.assertNotIn("should never be sent",json.dumps(refs))
+            self.assertNotIn("secret/private",json.dumps(refs))
 
     def test_only_loopback_api_path_is_allowed(self):
         with self.assertRaises(module.LocalModelHold):
