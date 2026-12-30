@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from "vitest";
 import {
   normalizedWeights,rankSources,rankModels,prepareSemanticHandshake,
-  toPublicReviewEnvelope,SEMANTIC_SOURCE_CATALOGUE,DEFAULT_SEMANTIC_WEIGHTS,
+  toPublicReviewEnvelope,SEMANTIC_SOURCE_CATALOGUE,DEFAULT_SEMANTIC_WEIGHTS,resolveCgxFamily,
   type ModelStatus,
 } from "./cgxSemanticHandshake";
 
@@ -40,6 +40,12 @@ describe("source-grounded GUIOS semantic handshake",()=>{
     expect(rankModels([{...verified,checkedAt:"2026-12-30T23:00:00Z"}],["language"])).toEqual([]);
     expect(rankModels([{...verified,healthy:false}],["language"])).toEqual([]);
     vi.useRealTimers();
+  });
+  it("retains CGX domain ownership rather than creating a second master",()=>{
+    expect(resolveCgxFamily("Römer-Grex Luke II operations")?.owner).toBe("Neo");
+    expect(resolveCgxFamily("Eco-Grex habitat")?.owner).toBe("Athene");
+    expect(resolveCgxFamily("EMASSC solar hull")?.owner).toBe("Achilles");
+    expect(resolveCgxFamily("Australian SAI sovereign programme")?.family).toBe("Australian Sovereign Capacity");
   });
   it("emits a bounded local review envelope, not an executable command",()=>{
     const r=prepareSemanticHandshake("Evaluate GUIOS glass material and render");
