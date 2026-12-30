@@ -156,6 +156,7 @@ def semantic_review(query:str,model:str,installed_names:set[str],cgx_context:lis
 def main()->int:
     p=argparse.ArgumentParser(description="Local source-grounded GUIOS semantic review using existing Ollama only")
     p.add_argument("--inventory",action="store_true",help="List currently installed local model names; never invoke generation")
+    p.add_argument("--local-cgx-index",action="store_true",help="Hash and inspect named .cgx archives without requiring any LLM service")
     p.add_argument("--review",type=str,help="Text to classify; review-only, not execution")
     p.add_argument("--model",type=str,help="Explicitly approved and installed model name")
     p.add_argument("--approved-model",action="append",default=[],help="Explicit allowed model; repeat for each")
@@ -163,6 +164,12 @@ def main()->int:
     p.add_argument("--context-cgx",action="append",default=[],help="Explicit original local CGX archives (metadata only); repeat")
     args=p.parse_args()
     try:
+        if args.local_cgx_index:
+            if not args.context_cgx:raise LocalModelHold("Supply an explicit --context-cgx input")
+            print(json.dumps({"schema":"cgx.guios.local-source-index.v1",
+                "status":"LOCAL_ARCHIVE_METADATA_ONLY","objects":read_local_cgx_metadata(args.context_cgx),
+                "execution_authorized":False,"signed_dbr":False},indent=2))
+            return 0
         tags=installed()
         if args.inventory:
             print(json.dumps({"schema":"cgx.guios.local-model-inventory.v1","models":tags,
