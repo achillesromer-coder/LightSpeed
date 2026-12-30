@@ -66,7 +66,7 @@ def selection(models:list[dict[str,Any]], approved:list[str], preference:str)->d
     scores=[]
     for m in matches:
         name=m["name"]
-        score=.55*int(name==preference)+.25*int("instruct" in name.lower() or "qwen" in name.lower())+.20
+        score=.70*int(name==preference)+.30  # approved availability; no unsupported quality inference
         scores.append((score,name,m))
     return sorted(scores,key=lambda row:(-row[0],row[1]))[0][2]
 
