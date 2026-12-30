@@ -57,7 +57,7 @@ python scripts/cgx_guios_semantic_ollama.py --inventory
 python scripts/cgx_guios_semantic_ollama.py --review "Inspect the W3 source and handoff to Neo" --approved-model "<one-name-from-inventory>" --model "<same-name>"
 ```
 
-Optional metadata-only local CGX context: append `--context-cgx "<path-to-approved-existing-object.cgx>"` once per explicitly selected original carrier. The adapter computes the complete archive SHA-256, reads `cgx/manifest.json` identity/state/count, and **does not** read or send member bodies, private paths or embedded secrets to the model. This does not mint or reconcile the original CGX object.\n\nDo **not** publicly expose port 11434 or the private browser/host endpoints. The CLI does not run at import or by a scheduler.
+To inspect actual local carrier identity and hashes **without any model service**, run `python scripts/cgx_guios_semantic_ollama.py --local-cgx-index --context-cgx "<existing-carrier.cgx>"`; the output is a read-only node-source index, not a native handshake.\n\nOptional metadata-only local CGX context: append `--context-cgx "<path-to-approved-existing-object.cgx>"` once per explicitly selected original carrier. The adapter computes the complete archive SHA-256, reads `cgx/manifest.json` identity/state/count, and **does not** read or send member bodies, private paths or embedded secrets to the model. This does not mint or reconcile the original CGX object.\n\nDo **not** publicly expose port 11434 or the private browser/host endpoints. The CLI does not run at import or by a scheduler.
 
 ## Verification gates
 
