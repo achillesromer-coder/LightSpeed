@@ -1,6 +1,7 @@
 import "./styles.css";
 import "./guiosProfile.css";
 import { mountGuiosProfile } from "./guiosProfile";
+import { mountCgxSemanticWorkbench } from "./cgxSemanticWorkbench";
 import "./mobile.css";
 import "./projectFiles.css";
 import "./resultReceipts.css";
@@ -307,6 +308,10 @@ app.innerHTML = `
 
 // Reuse existing views and handlers; GUIOS only composes their presentation.
 mountGuiosProfile(app);
+// Attach semantic source/LLM review to the ORIGINAL command form; no new agent or queue.
+const semanticDraft = document.querySelector<HTMLTextAreaElement>("#instruction");
+const semanticForm = document.querySelector<HTMLElement>("#command-form");
+if(semanticDraft && semanticForm) mountCgxSemanticWorkbench(semanticForm,semanticDraft);
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
