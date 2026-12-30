@@ -108,3 +108,18 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 @media(max-width:900px){
   :root[data-ls-os-shell] .cgx-guios-profile[open]{left:10px;right:10px;top:60px;width:auto;max-height:78vh}
 }
+
+/* Source-grounded weighted semantic handshake integrated into original composer. */
+.cgx-semantic-workbench{margin:14px 0 0;border:1px solid var(--cgx-rim);
+ border-radius:14px;background:rgba(19,24,43,.45);overflow:hidden}
+.cgx-semantic-workbench>summary{cursor:pointer;padding:12px 14px;font-size:13px;
+ color:var(--text);font-weight:720;letter-spacing:.012em}
+.cgx-semantic-workbench[open]>summary{border-bottom:1px solid var(--cgx-rim);
+ background:linear-gradient(100deg,rgba(153,117,233,.13),transparent)}
+.cgx-semantic-inspector{padding:12px 14px}
+.cgx-semantic-actions{display:flex;flex-wrap:wrap;gap:8px}
+.cgx-semantic-actions button{font-size:12px;background:rgba(13,23,42,.6)}
+.cgx-semantic-results{display:grid;gap:4px}
+.cgx-semantic-results p{margin:4px 0;font-size:12px;line-height:1.5;color:var(--muted)}
+.cgx-semantic-results ol{padding-left:19px;margin:6px 0;display:grid;gap:6px;font-size:12px}
+.cgx-semantic-results a{color:var(--teal)}
