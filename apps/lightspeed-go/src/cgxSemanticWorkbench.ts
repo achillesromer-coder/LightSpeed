@@ -1,5 +1,5 @@
 import {
-  prepareSemanticHandshake,toPublicReviewEnvelope,rankModels,SEMANTIC_SOURCE_CATALOGUE,
+  prepareSemanticHandshake,toPublicReviewEnvelope,SEMANTIC_SOURCE_CATALOGUE,
   type ModelStatus,type SemanticHandshake,
 } from "./cgxSemanticHandshake";
 import { FLOORS } from "./desktopBridge";
@@ -65,11 +65,6 @@ export function mountCgxSemanticWorkbench(host:HTMLElement, instruction:HTMLText
     const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="cgx-semantic-handoff-review.json";a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
-  // host models are only admitted with an explicit validated event, never via URL/query params.
-  panel.addEventListener("cgx:semantic:model-inventory",(event:Event)=>{
-    const detail=(event as CustomEvent<{models?:ModelStatus[];hostVerified?:boolean}>).detail;
-    if(!detail?.hostVerified||!Array.isArray(detail.models))return;
-    models=rankModels(detail.models,["language"]).map(r=>r.model).slice(0,8);
-    if(plan)resolve();
-  });
+  // Do not accept model inventories over browser CustomEvents: they are spoofable.
+  // An authenticated, signed host adapter must be implemented before model status is shown.
 }
