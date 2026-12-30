@@ -104,7 +104,7 @@ def read_local_cgx_metadata(paths:list[str])->list[dict[str,Any]]:
                     raise LocalModelHold("CGX identity or state absent")
                 files=manifest.get("files",[])
                 if not isinstance(files,list):raise LocalModelHold("CGX file catalogue invalid")
-                result.append({"label":path.name[:128],"object_id":oid[:150],
+                result.append({"label":"local-cgx-"+str(len(result)+1),"object_id":oid[:150],
                     "state_id":rev[:40],"archive_sha256":sha,
                     "manifest_record_count":len(files),"source_state":"RAW_ARCHIVE_READ_ONLY"})
         except (zipfile.BadZipFile,KeyError,ValueError) as exc:
