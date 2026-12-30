@@ -66,12 +66,39 @@ export type SemanticMatch = { source:SemanticSource;score:number;signals:Record<
 export type SemanticHandshake = {
   schema:"cgx.guios.semantic-handoff.v1";status:"REVIEW_ONLY";
   route:Floor;confidence:number;ambiguous:boolean;domains:SemanticDomain[];
+  semanticFamily:{family:string;owner:string;authority:string}|null;
   sourceMatches:SemanticMatch[];modelSelection:ModelStatus|null;
   modelStatus:"AVAILABLE_REVIEW_ONLY"|"NOT_PROBED_OR_APPROVED";
   required:["EXACT_SOURCE_HASH","ACL_AND_RIGHTS","CURRENT_LEASE","RECEIVER_READBACK","INDEPENDENT_DBR"];
   executionAuthorized:false;canonicalWrite:false;nativeAdmitted:false;
   instruction:string;issues:string[];
 };
+/**
+ * Source-qualified semantic owner/family labels. These are navigational pointers, not
+ * mint grants, source object IDs or a second ontology.
+ * Corroborated against the living filespace architecture and original selectors.
+ */
+export const CGX_FAMILY_PROJECTION = [
+  {family:"Cognigrex",owner:"Achilles",terms:["cgx","cognigrex","canon","identity","assurance"],roles:["governance","source provenance","DBR"],authority:"PARENT"},
+  {family:"UniSpace",owner:"Neo + Trinity",terms:["unispace","guios","bento","window","interface","view"],roles:["projection","operator surface"],authority:"PRODUCT"},
+  {family:"FileSpace",owner:"Neo + Oracle",terms:["filespace","original","hash","bytes","folder","file"],roles:["original byte preservation","aliases"],authority:"SOURCE"},
+  {family:"DataSpace",owner:"Oracle",terms:["dataspace","record","typed","spreadsheet","sheet","data","w1","w2","w3","w4","w5","w6"],roles:["typed metadata","relationships","provenance"],authority:"DATA"},
+  {family:"LOAD",owner:"Neo + Oracle",terms:["load","hydrate","retrieval","context","vector","gpt export"],roles:["selective hydration","bounded source intake"],authority:"REFERENCE"},
+  {family:"Römer-Grex",owner:"Neo",terms:["romer","römer","luke","intersol","mark","spaceport"],roles:["engineering","mission","business domain"],authority:"DOMAIN"},
+  {family:"Eco-Grex",owner:"Athene",terms:["eco","habitat","species","corridor","biodiversity"],roles:["ecology","conservation"],authority:"DOMAIN"},
+  {family:"EMASSC",owner:"Achilles",terms:["emassc","solar","hull","emff","material"],roles:["materials","science","assurance"],authority:"DOMAIN"},
+  {family:"LightSpeed",owner:"Neo + Achilles oversight",terms:["lightspeed","ollama","agent","worker","runtime","model","dispatch"],roles:["execution fabric","model routing","receipts"],authority:"RUNTIME"},
+  {family:"Australian Sovereign Capacity",owner:"Römer-Grex + Achilles",terms:["australian","sovereign","sai","terrestrial","interplanetary"],roles:["sovereign capability","SAI child"],authority:"PROGRAM"},
+] as const;
+export const resolveCgxFamily = (instruction:string)=>{
+  const q=words(instruction);
+  const scored=CGX_FAMILY_PROJECTION.map(f=>({
+    family:f.family,owner:f.owner,authority:f.authority,
+    matched:f.terms.filter(term=>term.includes(" ")?clean(instruction).includes(term):q.has(term)).length,
+  })).sort((a,b)=>b.matched-a.matched||a.family.localeCompare(b.family));
+  return scored[0]?.matched?scored[0]:null;
+};
+
 const routing:Record<SemanticDomain,Floor>={
   operations:"Neo",source:"Oracle",engineering:"TheConstruct",ecology:"Oracle",
   material:"TheConstruct",interface:"Trinity",data:"Oracle",security:"Achilles",
@@ -131,7 +158,8 @@ export function prepareSemanticHandshake(instruction:string,models:readonly Mode
     "MODEL_OUTPUT_IS_NOT_AN_AUTHORITY_GRANT",
   ];
   return {schema:"cgx.guios.semantic-handoff.v1",status:"REVIEW_ONLY",route,
-    confidence:Math.round(confidence*10000)/10000,ambiguous,domains,sourceMatches,
+    confidence:Math.round(confidence*10000)/10000,ambiguous,domains,
+    semanticFamily:(f=>f?{family:f.family,owner:f.owner,authority:f.authority}:null)(resolveCgxFamily(trimmed)),sourceMatches,
     modelSelection:preferred,modelStatus:preferred?"AVAILABLE_REVIEW_ONLY":"NOT_PROBED_OR_APPROVED",
     required:["EXACT_SOURCE_HASH","ACL_AND_RIGHTS","CURRENT_LEASE","RECEIVER_READBACK","INDEPENDENT_DBR"],
     executionAuthorized:false,canonicalWrite:false,nativeAdmitted:false,
@@ -141,6 +169,7 @@ export function toPublicReviewEnvelope(plan:SemanticHandshake){
   return {
     schema:plan.schema,status:plan.status,requested_route:plan.route,
     model_id:plan.modelSelection?.id||null,confidence:plan.confidence,
+    family:plan.semanticFamily,
     source_refs:plan.sourceMatches.map(s=>({id:s.source.id,url:s.source.url,evidence:s.source.evidence,score:s.score})),
     issues:plan.issues,required:plan.required,executionAuthorized:false,
     // Never serialize private auth, model traces or hidden context.
