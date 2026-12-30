@@ -6,7 +6,7 @@
 import { FLOORS, type Floor } from "./desktopBridge";
 
 export type SemanticDomain = "operations"|"source"|"engineering"|"ecology"|"material"|"interface"|"data"|"security";
-export type EvidenceClass = "ORIGINAL"|"HASHED_REFERENCE"|"MODEL_SUGGESTION"|"UNVERIFIED";
+export type EvidenceClass = "ORIGINAL"|"REGISTERED_REFERENCE"|"MODEL_SUGGESTION"|"UNVERIFIED";
 export type SemanticSource = {
   id:string; title:string; family:string; domain:SemanticDomain[];
   url:string; keywords:string[]; evidence:EvidenceClass; access:"public"|"authenticated";
@@ -45,16 +45,16 @@ const DOMAIN_MATCH:Record<SemanticDomain,readonly string[]> = {
 };
 export const SEMANTIC_SOURCE_CATALOGUE:readonly SemanticSource[] = [
   {id:"lightspeed",title:"LightSpeed canonical implementation",family:"LightSpeed",domain:["operations","interface","security"],
-    url:"https://github.com/achillesromer-coder/LightSpeed",keywords:["worker","neo","runtime","GUIOS","authority","receipts"],evidence:"HASHED_REFERENCE",access:"public"},
+    url:"https://github.com/achillesromer-coder/LightSpeed",keywords:["worker","neo","runtime","GUIOS","authority","receipts"],evidence:"REGISTERED_REFERENCE",access:"public"},
   {id:"dataspace",title:"DataSpace source workspace W1–W6",family:"DataSpace",domain:["data","source","engineering"],
-    url:"https://github.com/achillesromer-coder/Data",keywords:["data","w1","w2","w3","w4","w5","w6","original","assets"],evidence:"HASHED_REFERENCE",access:"public"},
+    url:"https://github.com/achillesromer-coder/Data",keywords:["data","w1","w2","w3","w4","w5","w6","original","assets"],evidence:"REGISTERED_REFERENCE",access:"public"},
   {id:"unispace",title:"UniSpace product architecture",family:"UniSpace",domain:["interface","data","operations"],
-    url:"https://github.com/NCNBOUWER/UniSpace",keywords:["object","workspace","filespace","dataspace","network"],evidence:"HASHED_REFERENCE",access:"public"},
+    url:"https://github.com/NCNBOUWER/UniSpace",keywords:["object","workspace","filespace","dataspace","network"],evidence:"REGISTERED_REFERENCE",access:"public"},
   {id:"romer",title:"Römer public portfolio",family:"Römer",domain:["engineering","material","operations"],
     url:"https://romer.industries",keywords:["luke","intersol","mission","emff","site"],evidence:"UNVERIFIED",access:"public"},
   {id:"handshake",title:"Existing CGX handshake skill",family:"Cognigrex",domain:["security","operations","data"],
     url:"https://github.com/achillesromer-coder/LightSpeed/blob/main/plugins/source/core-skills/cgx-handshake/SKILL.md",
-    keywords:["identity","node","lease","receipt","hash","Neo","Achilles"],evidence:"HASHED_REFERENCE",access:"public"},
+    keywords:["identity","node","lease","receipt","hash","Neo","Achilles"],evidence:"REGISTERED_REFERENCE",access:"public"},
 ] as const;
 const weight=(items:Record<string,number>,key:string)=>clamp(items[key]||0);
 export const normalizedWeights=<T extends Record<string,number>>(w:T):T=>{
@@ -104,7 +104,7 @@ const routing:Record<SemanticDomain,Floor>={
   material:"TheConstruct",interface:"Trinity",data:"Oracle",security:"Achilles",
 };
 const evidenceScore:Record<EvidenceClass,number>={
-  ORIGINAL:1,HASHED_REFERENCE:.75,MODEL_SUGGESTION:.20,UNVERIFIED:.05,
+  ORIGINAL:1,REGISTERED_REFERENCE:.45,MODEL_SUGGESTION:.20,UNVERIFIED:.05,
 };
 export function rankSources(query:string,sourceCatalogue:readonly SemanticSource[]=SEMANTIC_SOURCE_CATALOGUE,
  weights:SemanticWeights=DEFAULT_SEMANTIC_WEIGHTS):SemanticMatch[]{
@@ -154,7 +154,7 @@ export function prepareSemanticHandshake(instruction:string,models:readonly Mode
     ...(!trimmed?["NO_QUERY"]:[]),
     ...(ambiguous?["AMBIGUOUS_ROUTE_REQUIRES_REVIEW"]:[]),
     ...(!preferred?["NO_VERIFIED_MODEL_ENDPOINT"]:[]),
-    ...(!sourceMatches.some(s=>s.source.evidence!=="UNVERIFIED")?["NO_HASHED_SOURCE_MATCH"]:[]),
+    ...(!sourceMatches.some(s=>s.source.evidence==="ORIGINAL")?["EXACT_SOURCE_BYTES_UNVERIFIED"]:[]),
     "MODEL_OUTPUT_IS_NOT_AN_AUTHORITY_GRANT",
   ];
   return {schema:"cgx.guios.semantic-handoff.v1",status:"REVIEW_ONLY",route,
