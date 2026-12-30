@@ -27,6 +27,7 @@ class GuiosLocalSemanticContractTest(unittest.TestCase):
         with patch.object(module,"request_json",return_value=reply) as req:
             result=module.semantic_review("Review DataSpace provenance","candidate-a",{"candidate-a"})
         self.assertEqual(result["proposed_floor"],"Oracle")
+        self.assertEqual(len(result["query_sha256"]),64)
         self.assertEqual([r["id"] for r in result["source_refs"]],["dataspace","handshake"])
         self.assertFalse(result["execution_authorized"])
         self.assertFalse(result["signed_dbr"])
