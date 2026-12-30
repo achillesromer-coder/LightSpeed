@@ -8,6 +8,7 @@ Use only with a manually approved --model from current /api/tags.
 from __future__ import annotations
 import argparse
 import datetime as dt
+import hashlib
 import json
 import re
 import sys
@@ -98,6 +99,7 @@ def semantic_review(query:str,model:str,installed_names:set[str])->dict[str,Any]
       "schema":"cgx.guios.local-semantic-review.v1",
       "status":"REVIEW_ONLY", "model":model, "source":"LOCAL_OLLAMA_UNSIGNED",
       "reviewed_at_utc":dt.datetime.now(dt.timezone.utc).isoformat(),
+      "query_sha256":hashlib.sha256(query.encode("utf-8")).hexdigest(),
       "proposed_floor":floor,"domain":str(output.get("domain","unknown"))[:80],
       "summary":str(output.get("summary",""))[:300],
       "ambiguous":bool(output.get("ambiguity",True)) or not ids,
