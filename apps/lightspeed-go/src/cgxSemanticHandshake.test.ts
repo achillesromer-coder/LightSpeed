@@ -20,6 +20,8 @@ describe("source-grounded GUIOS semantic handshake",()=>{
     expect(r.canonicalWrite).toBe(false);
     expect(r.modelSelection).toBeNull();
     expect(r.issues).toContain("NO_VERIFIED_MODEL_ENDPOINT");
+    expect(r.issues).toContain("EXACT_SOURCE_BYTES_UNVERIFIED");
+    expect(r.sourceMatches.every(row=>row.source.evidence!=="ORIGINAL")).toBe(true);
   });
   it("routes private authorization to Achilles, even if more terms point elsewhere",()=>{
     const r=prepareSemanticHandshake("Sign private lease and authorize W3 data peer transfer");
