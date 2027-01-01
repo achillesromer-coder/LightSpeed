@@ -43,7 +43,7 @@ export function normalizeHydrationProfile(value: unknown): HydrationProfile {
       return {
         capability,
         included: incoming?.included === true,
-        mode: incoming && MODES.includes(incoming.mode) ? incoming.mode : "manual",
+        mode: incoming && MODES.includes(incoming.mode as HydrationMode) ? incoming.mode : "manual",
       };
     }),
   };
