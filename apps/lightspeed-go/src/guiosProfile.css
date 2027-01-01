@@ -133,3 +133,12 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .cgx-hydration-row select{max-width:100%;width:100%;min-height:34px;border-radius:8px;background:rgba(21,26,47,.9);color:var(--text);border:1px solid var(--cgx-rim)}
 .cgx-hydration-panel [data-hydration-result]{font-size:12px;color:var(--muted)}
 @media(max-width:700px){.cgx-hydration-row{grid-template-columns:1fr}}
+
+/* Independent sparse cadence settings: small foldouts inside the existing bento window. */
+.cgx-hydration-cadence{grid-column:1/-1;border-top:1px solid var(--cgx-rim);padding-top:6px}
+.cgx-hydration-cadence>summary{cursor:pointer;font-size:12px;color:var(--muted);min-height:30px}
+.cgx-hydration-cadence[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cgx-hydration-cadence[open]>summary,.cgx-hydration-cadence[open]>small{grid-column:1/-1}
+.cgx-hydration-cadence label{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:12px;color:var(--muted)}
+.cgx-hydration-cadence input[type="number"]{background:rgba(21,26,47,.9);border:1px solid var(--cgx-rim);border-radius:8px;color:var(--text);min-height:32px;padding:6px 9px;width:100%}
+@media(max-width:600px){.cgx-hydration-cadence[open]{grid-template-columns:1fr}}
