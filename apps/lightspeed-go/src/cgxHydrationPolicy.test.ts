@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_HYDRATION_PROFILE,
   assessCadence,
+  planSparseCadence,
+  eligibleForIdleDehydration,
   normalizeCadence,
   evaluateHydrationPolicy,
   normalizeHydrationProfile,
@@ -78,5 +80,36 @@ describe("independent sparse hydration cadences", () => {
   it("does not fabricate worker liveness from a heartbeat being due", () => {
     expect(assessCadence(scheduled, "heartbeat", 11, { ...read, effect: "worker" })).toBe("liveness-check-due");
     expect(normalizeCadence({ tickerSeconds: 60, heartbeatSeconds: 5, hydrationSeconds: 65, idleSeconds: 100 }).idleSeconds).toBe(100);
+  });
+});
+
+describe("bounded shared sparse schedule planning", () => {
+  it("co-plans independent rhythms without duplicating a worker or granting access", () => {
+    const a: HydrationPolicy = {
+      capability: "LOAD", included: true, mode: "pinned",
+      cadence: { tickerSeconds: 60, heartbeatSeconds: 5, hydrationSeconds: 300, idleSeconds: 0 },
+    };
+    const b: HydrationPolicy = {
+      capability: "FileSpace", included: true, mode: "pinned",
+      cadence: { tickerSeconds: 120, heartbeatSeconds: 0, hydrationSeconds: 0, idleSeconds: 0 },
+    };
+    const profile = { schema: "cgx.hydration.profile.v1" as const, policies: [a, b] };
+    const elapsed = { LOAD: { ticker: 65, heartbeat: 7, hydrate: 60 }, FileSpace: { ticker: 130 } };
+    const contexts = { LOAD: allowed, FileSpace: allowed };
+    expect(planSparseCadence(profile, elapsed, contexts, 8)).toEqual([
+      { capability: "FileSpace", signal: "ticker", decision: "read-only-due" },
+      { capability: "LOAD", signal: "heartbeat", decision: "liveness-check-due" },
+      { capability: "LOAD", signal: "ticker", decision: "read-only-due" },
+    ]);
+    expect(planSparseCadence(profile, elapsed, contexts, 1)).toHaveLength(1);
+    expect(planSparseCadence(profile, elapsed, { LOAD: allowed }, 8).every(e => e.capability === "LOAD")).toBe(true);
+  });
+  it("requires an explicit idle threshold and does not dehydrate pinned facets", () => {
+    const p: HydrationPolicy = { capability: "LOAD", included: true, mode: "owner-on-use",
+      cadence: { tickerSeconds: 0, heartbeatSeconds: 0, hydrationSeconds: 0, idleSeconds: 900 } };
+    expect(eligibleForIdleDehydration(p, 899)).toBe(false);
+    expect(eligibleForIdleDehydration(p, 900)).toBe(true);
+    expect(eligibleForIdleDehydration({ ...p, mode: "pinned" }, 9999)).toBe(false);
+    expect(eligibleForIdleDehydration({ ...p, included: false }, 9999)).toBe(false);
   });
 });
