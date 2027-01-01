@@ -1,11 +1,63 @@
 /** GUIOS hydration policy editor. This is a local, review-only configuration surface.
  * It does NOT invoke remote providers, write native authority, or restart workers. */
 export type HydrationMode = "pinned" | "owner-on-use" | "member-on-use" | "manual";
+export type HydrationCadence = {
+  /** Zero disables that individual cadence; times in seconds. */
+  tickerSeconds: number;
+  /** Expected worker liveness reporting interval; never fabricates a heartbeat. */
+  heartbeatSeconds: number;
+  /** Read-only contextual refresh interval; not a worker launch. */
+  hydrationSeconds: number;
+  /** Zero means no idle dehydration. */
+  idleSeconds: number;
+};
 export type HydrationPolicy = {
   capability: string;
   included: boolean;
   mode: HydrationMode;
+  cadence?: HydrationCadence;
 };
+export const DEFAULT_CADENCE: HydrationCadence = {
+  tickerSeconds: 0, heartbeatSeconds: 0, hydrationSeconds: 0, idleSeconds: 0,
+};
+const rate = (value: unknown, minimum: number): number => {
+  const n = Number(value);
+  return Number.isFinite(n) && Number.isInteger(n) && n >= minimum && n <= 2592000 ? n : 0;
+};
+export function normalizeCadence(value: unknown): HydrationCadence {
+  const c = value && typeof value === "object" ? value as Partial<HydrationCadence> : {};
+  return {
+    tickerSeconds: rate(c.tickerSeconds, 60),
+    heartbeatSeconds: rate(c.heartbeatSeconds, 5),
+    hydrationSeconds: rate(c.hydrationSeconds, 60),
+    idleSeconds: rate(c.idleSeconds, 60),
+  };
+}
+export type CadenceSignal = "ticker" | "heartbeat" | "hydrate";
+export type CadenceDecision =
+  | "excluded" | "disabled" | "not-due" | "on-demand-only"
+  | "denied" | "read-only-due" | "liveness-check-due";
+/** Pure planning only. Native scheduler must independently enforce ACL, leases, budgets and DBR. */
+export function assessCadence(
+  policy: HydrationPolicy,
+  signal: CadenceSignal,
+  elapsedSeconds: number,
+  context: HydrationContext,
+): CadenceDecision {
+  if (!policy.included) return "excluded";
+  const c = normalizeCadence(policy.cadence);
+  const interval = signal === "ticker" ? c.tickerSeconds
+    : signal === "heartbeat" ? c.heartbeatSeconds : c.hydrationSeconds;
+  if (!interval) return "disabled";
+  if (policy.mode !== "pinned") return "on-demand-only";
+  if (!context.authenticated || !context.authorized || !context.activeLease ||
+      context.actor === "anonymous") return "denied";
+  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < interval) return "not-due";
+  // A heartbeat cadence requests a liveness observation; it cannot assert an agent is alive.
+  if (signal === "heartbeat") return "liveness-check-due";
+  if (context.effect !== "read") return "denied";
+  return "read-only-due";
+}
 export type HydrationProfile = {
   schema: "cgx.hydration.profile.v1";
   policies: HydrationPolicy[];
@@ -30,6 +82,7 @@ export const DEFAULT_HYDRATION_PROFILE: HydrationProfile = {
   schema: "cgx.hydration.profile.v1",
   policies: HYDRATION_CAPABILITIES.map(capability => ({
     capability, included: false, mode: "manual" as HydrationMode,
+    cadence: { ...DEFAULT_CADENCE },
   })),
 };
 /** Reject unknown capability IDs and fail closed on unknown modes. */
@@ -44,6 +97,7 @@ export function normalizeHydrationProfile(value: unknown): HydrationProfile {
         capability,
         included: incoming?.included === true,
         mode: incoming && MODES.includes(incoming.mode as HydrationMode) ? incoming.mode : "manual",
+        cadence: normalizeCadence(incoming?.cadence),
       };
     }),
   };
@@ -84,7 +138,7 @@ export function mountCgxHydrationPolicies(root: HTMLElement): void {
     '<h2>Sparse hydration and rehydration</h2></div>',
     '<span class="badge">Local draft · no runtime grants</span></div>',
     '<details><summary>Configure capabilities and triggers</summary>',
-    '<p class="muted">Choose which facets remain warm, react to your use, or react to a permitted collaborator. All triggers are proposals until checked by the owning runtime against identity, ACL, expiry and lease. No worker or credential is reactivated here.</p>',
+    '<p class="muted">Sparse hydration: each capability has independent ticker, liveness and context-refresh intervals. Zero disables an interval. Most capabilities may remain off. This is only a proposed policy, not a scheduler or proof of worker health.</p>',
     '<div class="cgx-hydration-rows">',
     ...profile.policies.map((policy, index) =>
       '<div class="cgx-hydration-row"><label><input type="checkbox" data-hydration-include="' +
@@ -93,7 +147,20 @@ export function mountCgxHydrationPolicies(root: HTMLElement): void {
       '<label>Behavior <select data-hydration-mode="' + index + '">' +
       OPTIONS.map(([value, label]) => '<option value="' + value + '"' +
         (policy.mode === value ? ' selected' : '') + '>' + escapeText(label) + '</option>').join("") +
-      '</select></label></div>'
+      '</select></label>' +
+      '<details class="cgx-hydration-cadence"><summary>Independent cadence</summary>' +
+      ([
+        ["tickerSeconds", "Ticker interval (seconds; 0 = off)"],
+        ["heartbeatSeconds", "Expected heartbeat interval (seconds; 0 = off)"],
+        ["hydrationSeconds", "Context hydration interval (seconds; 0 = off)"],
+        ["idleSeconds", "Dehydrate after idle (seconds; 0 = disabled)"],
+      ] as const).map(([key, title]) =>
+        '<label>' + title + '<input type="number" min="0" max="2592000" step="1" data-hydration-cadence="' +
+        index + ':' + key + '" value="' + (policy.cadence?.[key] ?? 0) +
+        '"></label>'
+      ).join("") +
+      '<small>Always hydrated schedules eligible read-only checks only. On-use modes run only after authorized use. Heartbeat means observation, never automatic worker revival.</small>' +
+      '</details></div>'
     ),
     '</div><div class="actions"><button type="button" data-hydration-save>Save local policy draft</button>',
     '<button type="button" data-hydration-export>Export policy JSON</button></div>',
@@ -107,6 +174,11 @@ export function mountCgxHydrationPolicies(root: HTMLElement): void {
       capability,
       included: !!section.querySelector<HTMLInputElement>('[data-hydration-include="' + index + '"]')?.checked,
       mode: section.querySelector<HTMLSelectElement>('[data-hydration-mode="' + index + '"]')?.value as HydrationMode,
+      cadence: normalizeCadence(Object.fromEntries(
+        (["tickerSeconds", "heartbeatSeconds", "hydrationSeconds", "idleSeconds"] as const).map(key => [
+          key, section.querySelector<HTMLInputElement>('[data-hydration-cadence="' + index + ':' + key + '"]')?.value,
+        ]),
+      )),
     })),
   });
   const status = section.querySelector<HTMLElement>("[data-hydration-result]")!;
