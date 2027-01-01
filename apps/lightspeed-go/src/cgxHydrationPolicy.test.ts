@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_HYDRATION_PROFILE,
+  assessCadence,
+  normalizeCadence,
   evaluateHydrationPolicy,
   normalizeHydrationProfile,
   type HydrationContext,
@@ -45,5 +47,36 @@ describe("CGX hydration configuration", () => {
     expect(evaluateHydrationPolicy({ ...included, mode: "member-on-use" }, { ...member, effect: "worker" })).toBe("approval-required");
     expect(evaluateHydrationPolicy({ ...included, mode: "pinned" }, { ...member, effect: "credential" })).toBe("approval-required");
     expect(evaluateHydrationPolicy({ ...included, mode: "pinned" }, { ...member, effect: "physical" })).toBe("approval-required");
+  });
+});
+
+describe("independent sparse hydration cadences", () => {
+  const read = { ...allowed, actor: "owner" as const };
+  const scheduled: HydrationPolicy = {
+    capability: "LOAD", included: true, mode: "pinned",
+    cadence: { tickerSeconds: 60, heartbeatSeconds: 10, hydrationSeconds: 300, idleSeconds: 0 },
+  };
+  it("defaults all four per-facet clocks to off", () => {
+    expect(normalizeCadence(null)).toEqual({
+      tickerSeconds: 0, heartbeatSeconds: 0, hydrationSeconds: 0, idleSeconds: 0,
+    });
+  });
+  it("keeps tick, heartbeat and hydration rates independent", () => {
+    expect(assessCadence(scheduled, "ticker", 61, read)).toBe("read-only-due");
+    expect(assessCadence(scheduled, "heartbeat", 11, read)).toBe("liveness-check-due");
+    expect(assessCadence(scheduled, "hydrate", 61, read)).toBe("not-due");
+    expect(assessCadence(scheduled, "hydrate", 301, read)).toBe("read-only-due");
+  });
+  it("fails closed for excluded, unapproved, on-demand and invalid rates", () => {
+    expect(assessCadence({ ...scheduled, included: false }, "ticker", 1000, read)).toBe("excluded");
+    expect(assessCadence({ ...scheduled, mode: "member-on-use" }, "ticker", 1000, read)).toBe("on-demand-only");
+    expect(assessCadence(scheduled, "ticker", 1000, { ...read, activeLease: false })).toBe("denied");
+    expect(assessCadence(scheduled, "ticker", 1000, { ...read, effect: "worker" })).toBe("denied");
+    expect(assessCadence({ ...scheduled, cadence: normalizeCadence({ tickerSeconds: 3, hydrationSeconds: -4 }) },
+      "ticker", 1000, read)).toBe("disabled");
+  });
+  it("does not fabricate worker liveness from a heartbeat being due", () => {
+    expect(assessCadence(scheduled, "heartbeat", 11, { ...read, effect: "worker" })).toBe("liveness-check-due");
+    expect(normalizeCadence({ tickerSeconds: 60, heartbeatSeconds: 5, hydrationSeconds: 65, idleSeconds: 100 }).idleSeconds).toBe(100);
   });
 });
