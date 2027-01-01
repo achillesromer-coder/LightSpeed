@@ -114,6 +114,49 @@ export function evaluateHydrationPolicy(
   if (context.effect !== "read") return "approval-required";
   return "read-only";
 }
+/**
+ * One shared sparse-hydration planning pass. Each facet retains independent
+ * observation clocks; output is an ordered plan, NEVER a dispatched command.
+ * The native owner scheduler must apply independent fresh ACL, leases, budgets,
+ * backoff, source hashes, and DBR receipts before performing any operation.
+ */
+export type SparseCadenceEvent = {
+  capability: string;
+  signal: CadenceSignal;
+  decision: "read-only-due" | "liveness-check-due";
+};
+export type SparseCadenceElapsed = Partial<
+  Record<string, Partial<Record<CadenceSignal, number>>>
+>;
+export function planSparseCadence(
+  profile: HydrationProfile,
+  elapsedByCapability: SparseCadenceElapsed,
+  contextByCapability: Partial<Record<string, HydrationContext>>,
+  maximumEvents = 8,
+): SparseCadenceEvent[] {
+  const result: SparseCadenceEvent[] = [];
+  // One shared plan; no separate per-capability background timers or queues.
+  for (const policy of normalizeHydrationProfile(profile).policies) {
+    const context = contextByCapability[policy.capability];
+    if (!context) continue; // No assumed auth from a UI selection.
+    for (const signal of ["heartbeat", "hydrate", "ticker"] as const) {
+      const elapsed = elapsedByCapability[policy.capability]?.[signal];
+      if (typeof elapsed !== "number") continue; // No synthetic freshness.
+      const decision = assessCadence(policy, signal, elapsed, context);
+      if (decision === "read-only-due" || decision === "liveness-check-due")
+        result.push({ capability: policy.capability, signal, decision });
+    }
+  }
+  const limit = Number.isInteger(maximumEvents) && maximumEvents > 0
+    ? Math.min(maximumEvents, 64) : 0;
+  return result.slice(0, limit);
+}
+/** This only marks eligibility; dehydration still needs the owning runtime's receipt. */
+export function eligibleForIdleDehydration(policy: HydrationPolicy, idleSeconds: number): boolean {
+  const threshold = normalizeCadence(policy.cadence).idleSeconds;
+  return policy.included && policy.mode !== "pinned" &&
+    threshold > 0 && Number.isFinite(idleSeconds) && idleSeconds >= threshold;
+}
 const OPTIONS: Array<[HydrationMode, string]> = [
   ["manual", "Manual / ask when needed"],
   ["pinned", "Always hydrated (eligible read-only facets)"],
