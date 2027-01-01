@@ -72,9 +72,10 @@ export type HydrationContext = {
 export type HydrationDecision =
   | "ignore" | "manual-review" | "deny" | "read-only" | "approval-required";
 export const HYDRATION_CAPABILITIES = [
-  "CGX object facets", "FileSpace", "DataSpace", "LOAD",
-  "Agent and worker tools", "Remote Desktop Commander",
-  "Website and API endpoints", "SocialSpace collaboration",
+  "NCR minimal heartbeat", "CGX object facets", "FileSpace", "DataSpace", "LOAD",
+  "Intelligences", "Automations", "Agent and worker tools",
+  "Remote Desktop Commander", "Website and API endpoints",
+  "SocialSpace collaboration",
 ] as const;
 const STORAGE_KEY = "cgx.guios.hydration.profile.v1";
 const MODES: HydrationMode[] = ["pinned", "owner-on-use", "member-on-use", "manual"];
@@ -86,12 +87,17 @@ export const DEFAULT_HYDRATION_PROFILE: HydrationProfile = {
   })),
 };
 /** Reject unknown capability IDs and fail closed on unknown modes. */
-export function normalizeHydrationProfile(value: unknown): HydrationProfile {
+export function normalizeHydrationProfile(
+  value: unknown, trustedCapabilities: readonly string[] = HYDRATION_CAPABILITIES,
+): HydrationProfile {
   const candidate = value && typeof value === "object" ? value as Partial<HydrationProfile> : {};
   const rows = Array.isArray(candidate.policies) ? candidate.policies : [];
+  // Additional facets must originate from an authenticated owning runtime catalogue.
+  const catalogue = [...new Set(trustedCapabilities)]
+    .filter(name => typeof name === "string" && name.trim().length > 0 && name.length <= 120).slice(0, 256);
   return {
     schema: "cgx.hydration.profile.v1",
-    policies: HYDRATION_CAPABILITIES.map(capability => {
+    policies: catalogue.map(capability => {
       const incoming = rows.find(row => row && row.capability === capability);
       return {
         capability,
@@ -133,10 +139,11 @@ export function planSparseCadence(
   elapsedByCapability: SparseCadenceElapsed,
   contextByCapability: Partial<Record<string, HydrationContext>>,
   maximumEvents = 8,
+  trustedCapabilities: readonly string[] = HYDRATION_CAPABILITIES,
 ): SparseCadenceEvent[] {
   const result: SparseCadenceEvent[] = [];
   // One shared plan; no separate per-capability background timers or queues.
-  for (const policy of normalizeHydrationProfile(profile).policies) {
+  for (const policy of normalizeHydrationProfile(profile, trustedCapabilities).policies) {
     const context = contextByCapability[policy.capability];
     if (!context) continue; // No assumed auth from a UI selection.
     for (const signal of ["heartbeat", "hydrate", "ticker"] as const) {
@@ -165,14 +172,16 @@ const OPTIONS: Array<[HydrationMode, string]> = [
 ];
 const escapeText = (s: string): string => s.replace(/&/g, "&amp;")
   .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-function readDraft(): HydrationProfile {
-  try { return normalizeHydrationProfile(JSON.parse(localStorage.getItem(STORAGE_KEY) || "null")); }
-  catch { return normalizeHydrationProfile(null); }
+function readDraft(trustedCapabilities: readonly string[]): HydrationProfile {
+  try { return normalizeHydrationProfile(JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"), trustedCapabilities); }
+  catch { return normalizeHydrationProfile(null, trustedCapabilities); }
 }
-export function mountCgxHydrationPolicies(root: HTMLElement): void {
+export function mountCgxHydrationPolicies(
+  root: HTMLElement, trustedCapabilities: readonly string[] = HYDRATION_CAPABILITIES,
+): void {
   const system = root.querySelector<HTMLElement>("#view-system");
   if (!system || system.querySelector("[data-cgx-hydration]")) return;
-  const profile = readDraft();
+  const profile = readDraft(trustedCapabilities);
   const section = document.createElement("article");
   section.className = "panel cgx-hydration-panel";
   section.dataset.cgxHydration = "draft";
@@ -213,8 +222,8 @@ export function mountCgxHydrationPolicies(root: HTMLElement): void {
   system.append(section);
   const collect = (): HydrationProfile => ({
     schema: "cgx.hydration.profile.v1",
-    policies: HYDRATION_CAPABILITIES.map((capability, index) => ({
-      capability,
+    policies: profile.policies.map((entry, index) => ({
+      capability: entry.capability,
       included: !!section.querySelector<HTMLInputElement>('[data-hydration-include="' + index + '"]')?.checked,
       mode: section.querySelector<HTMLSelectElement>('[data-hydration-mode="' + index + '"]')?.value as HydrationMode,
       cadence: normalizeCadence(Object.fromEntries(
@@ -227,12 +236,12 @@ export function mountCgxHydrationPolicies(root: HTMLElement): void {
   const status = section.querySelector<HTMLElement>("[data-hydration-result]")!;
   section.querySelector<HTMLButtonElement>("[data-hydration-save]")!.addEventListener("click", () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeHydrationProfile(collect())));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeHydrationProfile(collect(), trustedCapabilities)));
       status.textContent = "Saved as a local review draft. Native hydration and grants are unchanged.";
     } catch { status.textContent = "Local storage unavailable; export the draft instead."; }
   });
   section.querySelector<HTMLButtonElement>("[data-hydration-export]")!.addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(normalizeHydrationProfile(collect()), null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(normalizeHydrationProfile(collect(), trustedCapabilities), null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url; link.download = "cgx-hydration-policy-review.json";
