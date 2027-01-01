@@ -113,3 +113,15 @@ describe("bounded shared sparse schedule planning", () => {
     expect(eligibleForIdleDehydration({ ...p, included: false }, 9999)).toBe(false);
   });
 });
+
+describe("catalogue-scoped extensibility", () => {
+  it("supports independent discovered facets only when named by trusted catalogue", () => {
+    const input = {policies:[{capability:"Lab Sensor A",included:true,mode:"pinned",cadence:{
+      tickerSeconds:60,heartbeatSeconds:10,hydrationSeconds:120,idleSeconds:0,
+    }}]};
+    expect(normalizeHydrationProfile(input).policies.some(p => p.capability === "Lab Sensor A")).toBe(false);
+    const trusted = normalizeHydrationProfile(input, ["Lab Sensor A", "NCR minimal heartbeat"]);
+    expect(trusted.policies[0]).toMatchObject({capability:"Lab Sensor A",included:true,mode:"pinned"});
+    expect(trusted.policies[1]).toMatchObject({capability:"NCR minimal heartbeat",included:false,mode:"manual"});
+  });
+});
