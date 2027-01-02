@@ -2,6 +2,7 @@ import "./styles.css";
 import "./guiosProfile.css";
 import { mountGuiosProfile } from "./guiosProfile";
 import { mountCgxHydrationPolicies } from "./cgxHydrationPolicy";
+import { mountCgxDeSporteContext } from "./cgxDeSporteContext";
 import { mountCgxSemanticWorkbench } from "./cgxSemanticWorkbench";
 import "./mobile.css";
 import "./projectFiles.css";
@@ -307,6 +308,8 @@ app.innerHTML = `
   </main>
 `;
 
+// Expose De Sporte persistence as a typed draft context in the existing command form.
+mountCgxDeSporteContext(app);
 // Hydration policy is a review-only local facet; no implicit runtime privileges.
 mountCgxHydrationPolicies(app);
 // Reuse existing views and handlers; GUIOS only composes their presentation.
