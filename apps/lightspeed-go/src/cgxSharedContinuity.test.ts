@@ -30,6 +30,8 @@ function evidence():SharedEnvironmentEvidence {
   requiresDeSporte:true,deSporteIdentityVerified:true,
   deSporteHeartbeatReadbackVerified:true,deSporteResidentClaimsVerified:true,
   externalReadRequested:false,externalReadPermissionVerified:false,
+  semanticContentEquivalenceVerified:true,nativeBacklogVerifiedEmpty:true,
+  rollbackReadbackVerified:true,
  };
 }
 function work(id:string):RoundWork{
@@ -53,7 +55,10 @@ describe("CGX shared environment continuity",()=>{
   expect(result.newSharedQueueCreated).toBe(false);
   expect(result.nativeDispatched).toBe(false);
   expect(result.sourcesReplayed).toBe(false);
-  expect(result.prestige.state).toBe("EVIDENCE_READY_FOR_OWNER_REVIEW");
+  expect(result.prestige.state).toBe("HOLD");
+  expect(result.prestige.blockers).toContain("OPERATIONS_OR_RECOVERIES_PENDING");
+  const completed=planSharedContinuity(evidence(),[],now,2,2);
+  expect(completed.prestige.state).toBe("EVIDENCE_READY_FOR_OWNER_REVIEW");
  });
  it("requires 24 completed hourly buckets; sparse sightings alone are inadequate",()=>{
   expect(hasFullOperationalDay(member(A),now)).toBe(true);
@@ -107,4 +112,21 @@ describe("CGX shared environment continuity",()=>{
   expect(result.heldMembers).toEqual([{objectId:N,reason:"OWNER_STOP"}]);
   expect(result.prestige.state).toBe("HOLD");
  });
+});
+
+describe("explicit prestige closure requirements",()=>{
+  it("never promotes a day of observations with pending source, backlog or rollback gaps",()=>{
+    const e=evidence();
+    const unresolved={...e,
+      semanticContentEquivalenceVerified:false,
+      nativeBacklogVerifiedEmpty:false,
+      rollbackReadbackVerified:false,
+    };
+    const p=planSharedContinuity(unresolved,[],now,2);
+    expect(p.prestige.state).toBe("HOLD");
+    expect(p.prestige.blockers).toEqual(expect.arrayContaining([
+      "SOURCE_CONTENT_EQUIVALENCE_UNVERIFIED","NATIVE_BACKLOG_NOT_RECONCILED",
+      "ROLLBACK_READBACK_UNVERIFIED",
+    ]));
+  });
 });
