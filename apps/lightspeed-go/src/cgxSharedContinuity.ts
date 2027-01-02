@@ -56,6 +56,10 @@ export interface SharedEnvironmentEvidence {
   readonly deSporteResidentClaimsVerified:boolean;
   readonly externalReadRequested:boolean;
   readonly externalReadPermissionVerified:boolean;
+  /** Independently verified source equivalence, not an intake scan count. */
+  readonly semanticContentEquivalenceVerified:boolean;
+  readonly nativeBacklogVerifiedEmpty:boolean;
+  readonly rollbackReadbackVerified:boolean;
 }
 export interface SharedContinuityProjection {
   readonly schema:typeof SHARED_CONTINUITY_SCHEMA;
@@ -160,8 +164,14 @@ export function planSharedContinuity(
   }
   if(evidence.externalReadRequested&&!evidence.externalReadPermissionVerified)
     blockers.push("EXTERNAL_READ_PERMISSION_MISSING");
-  if(round.deferred.some(d=>d.reason!=="NEXT_BOUNDED_WAVE"&&d.reason!=="CADENCE_NOT_DUE"
-      &&d.reason!=="COOLDOWN"))blockers.push("UNRESOLVED_NATIVE_OPERATIONS");
+  if(!evidence.semanticContentEquivalenceVerified)
+    blockers.push("SOURCE_CONTENT_EQUIVALENCE_UNVERIFIED");
+  if(!evidence.nativeBacklogVerifiedEmpty)
+    blockers.push("NATIVE_BACKLOG_NOT_RECONCILED");
+  if(!evidence.rollbackReadbackVerified)
+    blockers.push("ROLLBACK_READBACK_UNVERIFIED");
+  if(round.slots.length>0 || round.deferred.some(d=>d.reason!=="CADENCE_NOT_DUE"))
+    blockers.push("OPERATIONS_OR_RECOVERIES_PENDING");
   // Even when the evidence is sufficient, a separate owner-approved mint
   // and immutable DBR receipt are required; this projection performs neither.
   return {
