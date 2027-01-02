@@ -287,9 +287,9 @@ const renderPaletteResults = (): void => {
 };
 
 const alignLegacySurfaceCopy = (shell: HTMLElement): void => {
-  const commandEyebrow = shell.querySelector<HTMLElement>("#view-command .command-panel .panel-head .eyebrow");
+  const commandEyebrow = shell.querySelector<HTMLElement>(".command-panel .panel-head .eyebrow");
   if (commandEyebrow) commandEyebrow.textContent = "Neo intake";
-  const commandHeading = shell.querySelector<HTMLElement>("#view-command .command-panel .panel-head h2");
+  const commandHeading = shell.querySelector<HTMLElement>(".command-panel .panel-head h2");
   if (commandHeading) commandHeading.textContent = "State the outcome";
   const submit = shell.querySelector<HTMLButtonElement>("#command-form button.primary[type=submit]");
   if (submit) submit.textContent = "Send to runtime";
@@ -452,7 +452,12 @@ const installConvergenceChrome = (shell: HTMLElement): void => {
     render();
   }));
   bar.querySelector("[data-shell-action=search]")?.addEventListener("click", openPalette);
-  bar.querySelector("[data-shell-action=profile]")?.addEventListener("click", () => setActiveView("activity"));
+  bar.querySelector("[data-shell-action=profile]")?.addEventListener("click", () => {
+    const profile=document.querySelector<HTMLDetailsElement>(".cgx-guios-profile");
+    if(!profile){setActiveView("activity");return;}
+    profile.open=!profile.open;
+    if(profile.open)profile.scrollIntoView({block:"nearest"});
+  });
   bar.querySelector("[data-shell-action=voice]")?.addEventListener("click", () => {
     setActiveView("command");
     document.getElementById("voice-grex")?.focus();
