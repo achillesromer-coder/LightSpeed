@@ -3,6 +3,7 @@ import {
   DEFAULT_HYDRATION_PROFILE,
   assessCadence,
   planSparseCadence,
+  planGrexActivationGroup,
   eligibleForIdleDehydration,
   normalizeCadence,
   evaluateHydrationPolicy,
@@ -123,5 +124,49 @@ describe("catalogue-scoped extensibility", () => {
     const trusted = normalizeHydrationProfile(input, ["Lab Sensor A", "NCR minimal heartbeat"]);
     expect(trusted.policies[0]).toMatchObject({capability:"Lab Sensor A",included:true,mode:"pinned"});
     expect(trusted.policies[1]).toMatchObject({capability:"NCR minimal heartbeat",included:false,mode:"manual"});
+  });
+});
+
+describe("object-local first family activation batching", () => {
+  const achilles = "cgx:local:ee6cc2cc9e5801157a2474eb";
+  const load = "cgx:local:3c71f4133c53fecbbb1d7ac7";
+  const neo = "cgx:local:0504cc362b1ede9fcecc468e";
+  const architect = "cgx:local:6a7f559120f2ed3007a4f977";
+  const read = (objectId: string) => ({
+    objectId, capability: "seat.native.readback", kind: "local-readback" as const,
+    identityVerified: true, workerDigestVerified: true, sourcePinned: true,
+    ownerStop: false, nativeGrantVerified: false, nativeLeaseCurrent: false,
+    localReadbackPermitted: true,
+  });
+  it("permits a bounded first wave of independent local readbacks without grants", () => {
+    const plan = planGrexActivationGroup([read(achilles), read(load), read(neo), read(architect)], 2);
+    expect(plan.slots.map(x => x.objectId)).toEqual([achilles, load]);
+    expect(plan.held.map(x => x.reason)).toEqual(["NEXT_BOUNDED_WAVE","NEXT_BOUNDED_WAVE"]);
+    expect(plan.sharedQueueCreated).toBe(false);
+    expect(plan.existingObjectsMutated).toBe(false);
+    expect(plan.nativeDispatched).toBe(false);
+  });
+  it("isolates a STOP without blocking the next eligible object", () => {
+    const plan = planGrexActivationGroup([read(achilles), { ...read(load), ownerStop: true }, read(neo)],2);
+    expect(plan.slots.map(x => x.objectId)).toEqual([achilles, neo]);
+    expect(plan.held).toEqual([{objectId:load,reason:"OWNER_STOP"}]);
+  });
+  it("never upgrades chat assent or readback into a native work grant", () => {
+    const native = { ...read(achilles), kind: "native-work" as const };
+    const held = planGrexActivationGroup([native]);
+    expect(held.slots).toHaveLength(0);
+    expect(held.held[0].reason).toBe("NATIVE_GRANT_OR_LEASE_MISSING");
+    expect(planGrexActivationGroup([{...native,nativeGrantVerified:true,nativeLeaseCurrent:true}]).nativeDispatched).toBe(false);
+  });
+  it("deduplicates object identity and rejects unpinned inputs", () => {
+    const plan = planGrexActivationGroup([read(achilles),read(achilles),{...read(neo),sourcePinned:false},read(architect)],3);
+    expect(plan.slots.map(x=>x.objectId)).toEqual([achilles,architect]);
+    expect(plan.held.map(x=>x.reason)).toEqual(["DUPLICATE_OBJECT_IN_WAVE","SOURCE_NOT_PINNED"]);
+  });
+  it("cannot schedule outside bounded limits", () => {
+    const all = [read(achilles),read(load),read(neo),read(architect)];
+    expect(planGrexActivationGroup(all,0).slots).toHaveLength(0);
+    expect(planGrexActivationGroup(all,20).slots).toHaveLength(4);
+    expect(planGrexActivationGroup(all,NaN).slots).toHaveLength(0);
   });
 });
