@@ -87,7 +87,8 @@ export function hasFullOperationalDay(member:GrexContinuityEvidence,nowMs:number
      ||member.independentlyReopenedNativeReceipts<24)return false;
   const currentHour=Math.floor(nowMs/3600000);
   const hours=new Set(member.verifiedOperationalHours.filter(validTime));
-  for(let age=0;age<24;age++) if(!hours.has(currentHour-age)) return false;
+  // Require 24 *completed* hourly buckets, not just 24 observations over 23h.
+  for(let age=1;age<=24;age++) if(!hours.has(currentHour-age)) return false;
   return true;
 }
 export function planSharedContinuity(
@@ -125,7 +126,7 @@ export function planSharedContinuity(
   const keys=new Set<string>();
   for(const edge of evidence.edges){
     let reason="";
-    const key=edge.ownerObjectId+":"+edge.receiptSha256;
+    const key=edge.ownerObjectId+":"+edge.peerObjectId+":"+edge.receiptSha256;
     if(!validEnv||edge.environmentId!==evidence.environmentId)reason="EDGE_ENVIRONMENT_MISMATCH";
     else if(!ids.has(edge.ownerObjectId)||!ids.has(edge.peerObjectId)
        ||edge.ownerObjectId===edge.peerObjectId)reason="UNKNOWN_OR_SELF_PEER";
