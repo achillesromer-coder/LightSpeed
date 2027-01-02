@@ -158,6 +158,76 @@ export function planSparseCadence(
     ? Math.min(maximumEvents, 64) : 0;
   return result.slice(0, limit);
 }
+/**
+ * First-family, object-owned activation eligibility. This is an ordered
+ * review PLAN, not a dispatcher, admission, lease issuer, persistent timer,
+ * or shared worker. The owning Grex must verify every fact again at invocation.
+ * A local readback is distinct from grant-controlled autonomous operation.
+ */
+export type GrexActivationKind = "local-readback" | "native-work";
+export type GrexActivationCandidate = {
+  objectId: string;
+  capability: string;
+  kind: GrexActivationKind;
+  identityVerified: boolean;
+  workerDigestVerified: boolean;
+  sourcePinned: boolean;
+  ownerStop: boolean;
+  /** Existing object-specific signed native execution grant, not chat assent. */
+  nativeGrantVerified: boolean;
+  /** Existing native lease for the exact action, not a GUIOS preference. */
+  nativeLeaseCurrent: boolean;
+  /** Existing object-specific readback contract admits this exact source. */
+  localReadbackPermitted: boolean;
+};
+export type GrexActivationPlan = {
+  readonly state: "REVIEW_PLAN_ONLY";
+  readonly slots: readonly { readonly objectId: string; readonly capability: string;
+    readonly kind: GrexActivationKind }[];
+  readonly held: readonly { readonly objectId: string; readonly reason: string }[];
+  readonly sharedQueueCreated: false;
+  readonly existingObjectsMutated: false;
+  readonly nativeDispatched: false;
+  readonly publicReleased: false;
+};
+const GREX_ID = /^cgx:(?:local|root|phase-a|domain):[A-Za-z0-9._-]{1,96}$/;
+/** Process no more than four distinct object-owned candidates in one bounded wave. */
+export function planGrexActivationGroup(
+  candidates: readonly GrexActivationCandidate[],
+  maximumConcurrent = 2,
+): GrexActivationPlan {
+  const slots: { objectId: string; capability: string; kind: GrexActivationKind }[] = [];
+  const held: { objectId: string; reason: string }[] = [];
+  const seen = new Set<string>();
+  const limit = Number.isInteger(maximumConcurrent) && maximumConcurrent >= 1
+    ? Math.min(maximumConcurrent, 4) : 0;
+  for (const candidate of candidates.slice(0, 32)) {
+    const id = candidate.objectId;
+    let reason = "";
+    if (!GREX_ID.test(id) || typeof candidate.capability !== "string"
+      || candidate.capability.length === 0 || candidate.capability.length > 120) {
+      reason = "UNQUALIFIED_ID_OR_CAPABILITY";
+    } else if (seen.has(id)) reason = "DUPLICATE_OBJECT_IN_WAVE";
+    else if (candidate.ownerStop) reason = "OWNER_STOP";
+    else if (!candidate.identityVerified || !candidate.workerDigestVerified) reason = "IDENTITY_OR_WORKER_UNVERIFIED";
+    else if (!candidate.sourcePinned) reason = "SOURCE_NOT_PINNED";
+    else if (candidate.kind === "local-readback" && !candidate.localReadbackPermitted)
+      reason = "LOCAL_READBACK_NOT_PERMITTED";
+    else if (candidate.kind === "native-work" &&
+      (!candidate.nativeGrantVerified || !candidate.nativeLeaseCurrent))
+      reason = "NATIVE_GRANT_OR_LEASE_MISSING";
+    else if (candidate.kind !== "local-readback" && candidate.kind !== "native-work")
+      reason = "UNKNOWN_EXECUTION_KIND";
+    else if (slots.length >= limit) reason = "NEXT_BOUNDED_WAVE";
+    if (GREX_ID.test(id)) seen.add(id);
+    if (reason) held.push({ objectId: id, reason });
+    else slots.push({ objectId: id, capability: candidate.capability, kind: candidate.kind });
+  }
+  return { state: "REVIEW_PLAN_ONLY", slots, held,
+    sharedQueueCreated: false, existingObjectsMutated: false,
+    nativeDispatched: false, publicReleased: false };
+}
+
 /** This only marks eligibility; dehydration still needs the owning runtime's receipt. */
 export function eligibleForIdleDehydration(policy: HydrationPolicy, idleSeconds: number): boolean {
   const threshold = normalizeCadence(policy.cadence).idleSeconds;
