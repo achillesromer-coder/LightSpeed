@@ -67,7 +67,7 @@ export function planDeSporteContext(input: DeSporteContextInput): DeSporteContex
     destination: input.destination,
     owningGrex: input.owningGrex,
     targetObject: shared ? DE_SPORTE_IDENTITY : input.owningGrex,
-    roomReference: shared ? "desporte/residential/" + input.owningGrex.split(":").at(-1) : null,
+    roomReference: shared ? "desporte/residential/" + input.owningGrex.split(":").slice(-1)[0] : null,
     sourceReceiptSha256: digest,
     sharedReceiptReference: shared && digest ? "source-dbr-sha256:" + digest : null,
     exposure: input.exposure,
