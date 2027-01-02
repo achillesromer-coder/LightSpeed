@@ -142,3 +142,12 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .cgx-hydration-cadence label{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:12px;color:var(--muted)}
 .cgx-hydration-cadence input[type="number"]{background:rgba(21,26,47,.9);border:1px solid var(--cgx-rim);border-radius:8px;color:var(--text);min-height:32px;padding:6px 9px;width:100%}
 @media(max-width:600px){.cgx-hydration-cadence[open]{grid-template-columns:1fr}}
+
+/* CGX De Sporte context belongs to the current command bento, not an alternate shell. */
+.cgx-desporte-context{margin:12px 0 14px;padding:14px;border:1px solid var(--cgx-rim,rgba(222,207,255,.3));border-radius:16px;background:linear-gradient(125deg,rgba(43,34,75,.34),rgba(31,53,69,.32));backdrop-filter:blur(15px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.cgx-desporte-context legend{padding:0 8px;font-weight:650}
+.cgx-desporte-context>p,.cgx-desporte-context>.actions{grid-column:1/-1;margin:0}
+.cgx-desporte-context label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted,#bbb)}
+.cgx-desporte-context input,.cgx-desporte-context select{width:100%;min-width:0;min-height:36px;border:1px solid var(--cgx-rim,rgba(222,207,255,.3));border-radius:9px;background:rgba(16,21,40,.83);color:var(--text,#eee);padding:7px 9px}
+.cgx-desporte-context input:focus-visible,.cgx-desporte-context select:focus-visible{outline:2px solid #b996eb;outline-offset:2px}
+@media(max-width:670px){.cgx-desporte-context{grid-template-columns:1fr}}
